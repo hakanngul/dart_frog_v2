@@ -150,6 +150,5 @@ examples/
   full_stack_flutter/
   database_multi_driver/
   supabase_auth/
-docs/
-  adr/
+platform/docs/adr/
 ```

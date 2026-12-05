@@ -23,7 +23,10 @@
     "intelli",
     "sigint",
     "devserver",
-    "nixpacks"
+    "nixpacks",
+    "frogkit"
   ],
+  "globRoot": "${cwd}",
+  "ignorePaths": ["platform/**", "docs/specs/**"],
   "ignoreWords": ["cleverapps", "WORKDIR"]
 }
