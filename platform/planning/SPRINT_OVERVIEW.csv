@@ -1,0 +1,19 @@
+﻿Sprint,Goal,Estimate_SP,Issue_IDs
+S0,Foundation & Architecture,16,FND-001; FND-002; FND-003; FND-004
+S1,Database SPI & ORM feasibility,13,DB-001; DB-002
+S2,PostgreSQL Adapter,11,DB-003
+S3,"MySQL, SQLite & Database Conformance",15,DB-004; DB-005; DB-009
+S4,Migration Engine,8,DB-006
+S5,ORM Query Builder,8,DB-007
+S6,ORM & Repository Code Generation,8,DB-008
+S7,"Auth Core, JWT & Supabase",16,AUTH-001; AUTH-002; AUTH-003
+S8,OIDC & Session Management,13,AUTH-004; AUTH-005
+S9,Authorization & API Contracts,13,AUTH-006; API-001; API-002
+S10,OpenAPI Generation,13,API-003
+S11,Dart Client Generator,13,API-004; API-005
+S12,Jobs Core & PostgreSQL Queue,13,JOB-001; JOB-002
+S13,"Retries, Worker Lifecycle & Redis Queue",15,JOB-003; JOB-004; JOB-005
+S14,"Scheduler, Cache & Rate Limiting",18,JOB-006; OPS-001; OPS-002
+S15,Observability & Runtime Operations,21,OPS-003; OPS-004; OPS-005; OPS-006
+S16,"CLI, Starter, Example & Documentation",20,DX-001; DX-002; DX-003; DX-004
+S17,"Benchmark, Hardening & Stable Release",13,DX-005; DX-006

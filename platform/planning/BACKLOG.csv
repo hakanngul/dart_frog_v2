@@ -1,0 +1,43 @@
+﻿ID,Title,Area,Priority,Sprint,Estimate_SP,Depends_On,Acceptance_Criteria
+FND-001,Define Platform Architecture & ADRs,Foundation,P0,S0,5,-,"Katmanlar, sorumluluklar, ADR-001..008 gözden geçirilip kabul edildi; açık sorular kayıt altına alındı."
+FND-002,Define Package Naming & Versioning Strategy,Foundation,P0,S0,3,FND-001,Paket adları Pub.dev çakışma kontrolünden geçti; sürümleme ve yayın sahipliği belirlendi.
+FND-003,Configure Monorepo CI/CD & Quality Gates,Foundation,P0,S0,5,FND-001,"Format, analyze, test, license ve dependency kontrolleri pull request üzerinde çalışıyor."
+FND-004,Add Upstream Sync & Compatibility Tests,Foundation,P0,S0,3,FND-001; FND-003,"Upstream sync yönergesi, uyumluluk testi ve conflict çözüm politikası dokümante edildi."
+DB-001,Evaluate ORM & Database Driver Architecture,Database,P0,S1,5,FND-001; FND-002,En az iki ORM/driver alternatifi aynı senaryolarla karşılaştırıldı; ADR ve öneri yayımlandı.
+DB-002,Implement Database Core Abstractions,Database,P0,S1,8,DB-001,"Connection, transaction, query, row, exception ve capabilities SPI'si testli olarak tanımlandı."
+DB-003,Implement PostgreSQL Adapter,Database,P0,S2,8,DB-002,"Parametreli query, transaction, mapping, pool/lifecycle ve entegrasyon testleri geçiyor."
+DB-004,Implement MySQL / MariaDB Adapter,Database,P0,S3,5,DB-002,"Desteklenen sürüm matrisi, dialect ve integration tests dokümante edildi."
+DB-005,Implement SQLite Adapter,Database,P0,S3,5,DB-002,In-memory ve file-backed SQLite kullanım senaryoları conformance testlerini geçiyor.
+DB-006,Implement Migration Engine,Database,P0,S4,8,DB-003; DB-004; DB-005,"History, checksum, ordering, failure policy ve desteklenen rollback davranışı testli."
+DB-007,Implement ORM Query Builder,Database,P0,S5,8,DB-001; DB-002; DB-003,"CRUD, filtering, sorting, pagination, parameters ve transactions destekleniyor."
+DB-008,Implement Model & Repository Code Generator,Database,P0,S6,8,DB-007,Generator deterministik Dart model/repository üretir; golden ve analyzer testleri geçer.
+DB-009,Add Cross-Database Integration Test Suite,Database,P0,S3,5,DB-003; DB-004; DB-005,Ortak conformance suite üç SQL adapter'ında çalışır; farklılıklar capability olarak belgelenir.
+AUTH-001,Extend Authentication Principal & Guard API,Authentication,P0,S7,3,FND-001,Provider bağımsız principal ve auth guard API'si; RequestContext entegrasyon testleri mevcut.
+AUTH-002,Implement JWT / JWKS Authentication,Authentication,P0,S7,8,AUTH-001,"Signature, algorithm allowlist, issuer, audience, exp/nbf, JWKS rotation testleri geçer."
+AUTH-003,Implement Supabase Auth Adapter,Authentication,P0,S7,5,AUTH-001; AUTH-002,Supabase issuer/JWKS/claims doğrulanır; token geçersiz ve süresi dolmuş durumlar reddedilir.
+AUTH-004,Implement OAuth2 / OIDC Authentication,Authentication,P1,S8,8,AUTH-001; AUTH-002,"Authorization Code + PKCE, state, nonce ve callback akışları testlidir."
+AUTH-005,Implement Session Management,Authentication,P1,S8,5,AUTH-001,"Session store, expiry, revoke ve güvenli cookie ayarları tanımlı ve testli."
+AUTH-006,Implement Password Hashing & RBAC,Authentication,P1,S9,8,AUTH-001; AUTH-005,Kanıtlanmış parola hash API'si ile role/permission/policy kontrolleri testlidir.
+API-001,Implement Shared DTO & Validation Layer,API Platform,P0,S9,5,FND-001,"Request/response DTO, validation result ve standart hata modeli tanımlı."
+API-002,Implement API Contract Metadata,API Platform,P0,S9,5,API-001,Endpoint metadata method/path/schema/status/auth bilgilerini açıkça tanımlar.
+API-003,Implement OpenAPI 3.1 Generator,API Platform,P0,S10,8,API-002,Contract'tan OpenAPI 3.1 üretilir ve bir OpenAPI validator'dan geçer.
+API-004,Implement Dart Client Generator,API Platform,P0,S11,8,API-001; API-002,"Contract'tan typed Dart client; serialization, auth hook, timeout ve typed errors üretilir."
+API-005,Add End-to-End Client Generation Tests,API Platform,P0,S11,5,API-003; API-004,Generated client gerçek örnek API'yi çağırır; başarılı ve hata cevapları E2E testlidir.
+JOB-001,Implement Job Queue Abstraction,Background Jobs,P1,S12,5,FND-001,Enqueue/reserve/ack/fail/status API'si ve delivery semantics belgelenmiş.
+JOB-002,Implement PostgreSQL Queue Adapter,Background Jobs,P1,S12,8,JOB-001; DB-003,"Persistent queue, lease/reservation ve concurrency testleri geçer."
+JOB-003,Implement Retry & Dead Letter Handling,Background Jobs,P1,S13,5,JOB-001; JOB-002,Retry/backoff/jitter/max attempts ve DLQ senaryoları testlidir.
+JOB-004,Implement Worker Lifecycle Management,Background Jobs,P1,S13,5,JOB-001; JOB-002,"Concurrency, cancellation/shutdown ve aktif işlerin kapanış davranışı tanımlıdır."
+JOB-005,Implement Redis Queue Adapter,Background Jobs,P1,S13,5,JOB-001; JOB-003,Redis adapter jobs conformance suite'i geçer ve bağlantı kesintisini yönetir.
+JOB-006,Implement Scheduler & Distributed Locks,Background Jobs,P1,S14,8,JOB-001; JOB-002,"Cron/delayed scheduling, duplicate kontrolü ve distributed lease/lock testlidir."
+OPS-001,Implement Cache Abstraction,Production Ops,P1,S14,5,FND-001,"Cache API TTL, get/set/delete ve hata davranışlarını tanımlar; memory adapter örneği vardır."
+OPS-002,Implement Distributed Rate Limiting,Production Ops,P1,S14,5,OPS-001,"Configurable key strategy, limit/window ve deterministic clock testleri geçer."
+OPS-003,Implement OpenTelemetry Integration,Production Ops,P1,S15,8,FND-003,Trace ve temel metric'ler örnek serviste collector'a gönderilir; hassas veriler maskelenir.
+OPS-004,Implement Health & Readiness Checks,Production Ops,P1,S15,3,FND-001,Liveness/readiness ayrıdır; kayıtlı DB/queue probe'ları doğru HTTP durumu döndürür.
+OPS-005,Add Security Middleware Collection,Production Ops,P1,S15,5,AUTH-001; API-001,"Güvenli header, request size/timeouts ve ilgili korumalar belgeli, testli ve opt-in."
+OPS-006,Add Graceful Shutdown & Resource Lifecycle,Production Ops,P1,S15,5,DB-002; JOB-004,"HTTP server, DB pool ve worker kaynakları kontrollü sırayla kapanır."
+DX-001,Integrate Platform Commands into Dart Frog CLI,Developer Experience,P1,S16,5,DB-006; API-004; JOB-001,CLI migration/generate/add-feature komutları doğrulama ve hata mesajlarıyla çalışır.
+DX-002,Create Platform Starter Template,Developer Experience,P1,S16,5,DX-001; AUTH-003; DB-008; API-004,"Yeni proje tek komutla oluşur; analyze, test ve build temiz ortamda geçer."
+DX-003,Create Full-Stack Flutter Example,Developer Experience,P1,S16,5,AUTH-003; DB-003; API-004,"Flutter örneği Auth, generated client ve DB-backed endpoint akışını gösterir."
+DX-004,Write Production Deployment Documentation,Developer Experience,P1,S16,5,OPS-003; OPS-004; OPS-006,"Config/secrets, Docker, migrations, health, logs, backup ve deploy adımları izlenebilir."
+DX-005,Add Performance & Load Testing Benchmarks,Developer Experience,P1,S17,5,OPS-003; API-005; DB-009,"Tekrarlanabilir benchmark ve yük testleri, ortam/sürüm ve sonuç metrikleriyle yayımlanır."
+DX-006,Prepare Stable Release,Developer Experience,P1,S17,8,DX-002; DX-003; DX-004; DX-005,"SemVer, changelog, API compatibility, security review ve release checklist tamamdır."

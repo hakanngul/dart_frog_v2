@@ -1,0 +1,67 @@
+name: frogkit_packages
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/frogkit_packages.yaml"
+      - "packages/frogkit_*/**"
+      - "packages/*/pubspec.yaml"
+      - "pubspec.yaml"
+  push:
+    branches:
+      - main
+      - development
+    paths:
+      - ".github/workflows/frogkit_packages.yaml"
+      - "packages/frogkit_*/**"
+      - "packages/*/pubspec.yaml"
+      - "pubspec.yaml"
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    outputs:
+      packages: ${{ steps.list.outputs.packages }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Dependency direction guard
+        run: |
+          # Upstream packages must never depend on frogkit_* packages (ADR-001/008).
+          status=0
+          grep -n "frogkit_" packages/dart_frog*/pubspec.yaml || status=$?
+          if [ "$status" -eq 0 ]; then
+            echo "::error::Upstream dart_frog* packages must not depend on frogkit_* packages."
+            exit 1
+          elif [ "$status" -gt 1 ]; then
+            echo "::error::Dependency guard failed to run (grep exit $status)."
+            exit "$status"
+          fi
+
+      - name: List frogkit packages
+        id: list
+        run: |
+          packages=$(for f in packages/frogkit_*/pubspec.yaml; do
+            [ -f "$f" ] && dirname "$f"
+          done | jq -R . | jq -sc .)
+          echo "packages=${packages:-[]}" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: discover
+    if: ${{ needs.discover.outputs.packages != '[]' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJson(needs.discover.outputs.packages) }}
+    uses: VeryGoodOpenSource/very_good_workflows/.github/workflows/dart_package.yml@bc98b0e904e395a06332dd742f4575281106f179 # v2
+    with:
+      working_directory: ${{ matrix.package }}

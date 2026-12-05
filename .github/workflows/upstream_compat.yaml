@@ -1,0 +1,52 @@
+name: upstream_compat
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/upstream_compat.yaml"
+      - "packages/**"
+      - "pubspec.yaml"
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package:
+          - dart_frog
+          - dart_frog_auth
+          - dart_frog_gen
+          - dart_frog_test
+          - dart_frog_web_socket
+          - dart_frog_cli
+        include:
+          - package: dart_frog_gen
+            concurrency: 1
+          - package: dart_frog_cli
+            concurrency: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1
+
+      - name: Install dependencies
+        run: dart pub get
+
+      - name: Run upstream tests
+        working-directory: packages/${{ matrix.package }}
+        env:
+          TEST_CONCURRENCY: ${{ matrix.concurrency || 4 }}
+        run: dart test -j "$TEST_CONCURRENCY"
