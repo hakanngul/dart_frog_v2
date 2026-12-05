@@ -16,7 +16,12 @@ Bu arşiv, `hakanngul/dart_frog_v2` fork'unu modüler bir Dart backend platformu
 |---|---|
 | `docs/PRODUCT_SCOPE.md` | Kapsam, hedefler ve kapsam dışı konular |
 | `docs/ARCHITECTURE.md` | Katmanlı mimari, paket sınırları ve veri akışı |
-| `docs/DECISIONS.md` | Başlangıç mimari kararları (ADR özeti) |
+| `docs/DECISIONS.md` | ADR dizinine yönlendiren kısa indeks |
+| `docs/adr/` | Mimari kararlar (ADR-001..008), her biri ayrı dosya; `README.md` indeks ve format |
+| `docs/PACKAGING.md` | Paket adlandırma, sürümleme ve yayın kuralları |
+| `docs/UPSTREAM_SYNC.md` | Upstream senkronizasyon prosedürü ve fork'ta değiştirilen upstream dosyaları |
+| `planning/PUBDEV_NAME_CHECK.md` | pub.dev paket adı kontrol tablosu |
+| `tool/check_pub_names.sh` | pub.dev ad kontrolü betiği |
 | `planning/SPRINT_PLAN.md` | Sprint hedefleri, teslimatlar ve çıkış kriterleri |
 | `planning/BACKLOG.csv` | 42 GitHub işi; tahmin, bağımlılık ve kabul kriterleri |
 | `planning/DEPENDENCIES.md` | Kritik bağımlılık grafiği ve riskler |
