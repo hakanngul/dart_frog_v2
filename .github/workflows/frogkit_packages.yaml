@@ -67,7 +67,7 @@ jobs:
       working_directory: ${{ matrix.package }}
       # Glue files (connection/pool/session code) need a real server; they are covered
       # at 100% by the postgres_integration / mysql_integration jobs below, so the unit
-      # job excludes them (space-separated globs, as in the local dart_package action).
+      # job excludes them (space-separated globs passed to very_good_coverage `exclude`).
       coverage_excludes: >-
         ${{ matrix.package == 'packages/frogkit_db_postgres' && '**/postgres_connection.dart **/postgres_pool.dart **/session_executor.dart'
         || matrix.package == 'packages/frogkit_db_mysql' && '**/mysql_connection.dart **/mysql_pool.dart **/session_executor.dart'

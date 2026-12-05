@@ -31,7 +31,11 @@
     "MariaDB",
     "errno",
     "mysqladmin",
-    "innodb"
+    "innodb",
+    "CANTOPEN",
+    "NOTADB",
+    "IOERR",
+    "TINYINT"
   ],
   "globRoot": "${cwd}",
   "ignorePaths": ["platform/**", "docs/specs/**"],
