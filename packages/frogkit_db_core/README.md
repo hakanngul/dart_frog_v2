@@ -1,6 +1,6 @@
 # frogkit_db_core
 
-Pure-Dart database SPI for FrogKit: connection, transaction, parameterised
+Pure-Dart database SPI for FrogKit: connection, transaction, parameterized
 query, row/result, exception hierarchy and capabilities. No driver dependency,
 no pool type, no SQL generation. Adapters (`frogkit_db_postgres`,
 `frogkit_db_mysql`, `frogkit_db_sqlite`) implement these interfaces.
@@ -24,16 +24,16 @@ no pool type, no SQL generation. Adapters (`frogkit_db_postgres`,
   `capabilities.positionalPlaceholder` (`?` or `$1`). Core does no SQL
   rewriting.
 - Supported value types: `null`, `bool`, `int`, `double`, `String`, `DateTime`
-  (UTC), `Uint8List`. Adapters must normalise outbound values to these types
+  (UTC), `Uint8List`. Adapters must normalize outbound values to these types
   (drivers return bools and timestamps differently); core does no
-  normalisation.
+  normalization.
 
 ## Capabilities
 
 Dialect differences are reported, not hidden. `DatabaseCapabilities` exposes
 `dialect`, `positionalPlaceholder`, `transactionalDdl`, `returning`,
 `savepoints`, `lastInsertId` and `concurrentWriters`; callers check them
-instead of assuming behaviour.
+instead of assuming behavior.
 
 ## Exceptions
 
