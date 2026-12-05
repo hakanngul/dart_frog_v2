@@ -79,13 +79,14 @@ jobs:
     permissions:
       contents: read
     env:
-      FROGKIT_TEST_POSTGRES_URL: postgres://frogkit:frogkit@localhost:5432/frogkit_test?sslMode=disable
+      # Throwaway service-container password, derived per run (not a stored secret).
+      FROGKIT_TEST_POSTGRES_URL: postgres://frogkit:ci-${{ github.run_id }}-${{ github.run_attempt }}@localhost:5432/frogkit_test?sslMode=disable
     services:
       postgres:
         image: postgres:17-alpine
         env:
           POSTGRES_USER: frogkit
-          POSTGRES_PASSWORD: frogkit
+          POSTGRES_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
           POSTGRES_DB: frogkit_test
         ports:
           - 5432:5432
