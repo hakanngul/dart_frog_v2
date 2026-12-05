@@ -1,6 +1,5 @@
 # 0.1.0-dev.1
 
 - Initial SPI: `QueryExecutor`, `DatabaseConnection`, `Transaction`, `Row`, `QueryResult`, `DatabaseCapabilities`, and the `DatabaseException` hierarchy.
-
-0.x: breaking changes allowed until M6; SPI changes break all adapters.
 - Add `TransactionalConnection`, a base class for adapter authors.
+- 0.x: breaking changes allowed until M6; SPI changes break all adapters.

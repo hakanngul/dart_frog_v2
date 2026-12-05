@@ -4,6 +4,8 @@ import 'package:frogkit_db_core/src/database_connection.dart';
 import 'package:frogkit_db_core/src/exceptions.dart';
 import 'package:frogkit_db_core/src/query_result.dart';
 
+final Object _lockKey = Object();
+
 /// Base class for adapter authors: implements transaction and savepoint
 /// orchestration over a single driver session.
 ///
@@ -63,13 +65,16 @@ abstract class TransactionalConnection implements DatabaseConnection {
         await _run(beginSql);
         final tx = _SessionTransaction(this);
         try {
-          final result = await action(tx);
+          final result = await runZoned(
+            () => action(tx),
+            zoneValues: {_lockKey: this},
+          );
           tx._active = false;
           await _run(commitSql);
           return result;
         } on Object {
           tx._active = false;
-          await _run(rollbackSql);
+          await _tryRun(rollbackSql);
           rethrow;
         }
       });
@@ -93,7 +98,22 @@ abstract class TransactionalConnection implements DatabaseConnection {
     return executeOnSession(sql, positional, named);
   }
 
+  /// Runs cleanup SQL; a failure must not hide the original error.
+  Future<void> _tryRun(String sql) async {
+    try {
+      await _run(sql);
+    } on Object {
+      // Ignored on purpose: the caller rethrows the original error.
+    }
+  }
+
   Future<T> _locked<T>(Future<T> Function() body) async {
+    if (identical(Zone.current[_lockKey], this)) {
+      throw TransactionException(
+        'use the tx passed to the action; the connection is held by this '
+        'transaction',
+      );
+    }
     final previous = _tail;
     final done = Completer<void>();
     _tail = done.future;
@@ -119,8 +139,8 @@ abstract class TransactionalConnection implements DatabaseConnection {
       return result;
     } on Object {
       tx._active = false;
-      await _run(rollbackToSavepointSql(name));
-      await _run(releaseSavepointSql(name));
+      await _tryRun(rollbackToSavepointSql(name));
+      await _tryRun(releaseSavepointSql(name));
       rethrow;
     }
   }

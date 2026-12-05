@@ -6,9 +6,11 @@ import 'package:frogkit_db_core/src/query_executor.dart';
 ///
 /// Concurrency: single-session adapters serialize statements and
 /// transactions; pooled adapters may run them concurrently. Inside
-/// [transaction] only the given `tx` runs in the transaction; calling
-/// `execute` on the connection itself is not part of it. `tx` is invalid once
-/// its action completes and then throws `TransactionException`.
+/// [transaction] only the given `tx` runs in the transaction. On a
+/// single-session connection, calling `execute`, `transaction` or `close` on
+/// the connection itself from inside the action throws `TransactionException`
+/// (it would deadlock). `tx` is invalid once its action completes and then
+/// throws `TransactionException`.
 abstract interface class DatabaseConnection implements QueryExecutor {
   /// What this connection's dialect supports.
   DatabaseCapabilities get capabilities;

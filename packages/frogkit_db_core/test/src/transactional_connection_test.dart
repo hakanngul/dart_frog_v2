@@ -8,6 +8,7 @@ class _FakeConnection extends TransactionalConnection {
 
   final bool savepointsSupported;
   final log = <String>[];
+  final failing = <String>{};
 
   @override
   DatabaseCapabilities get capabilities => DatabaseCapabilities(
@@ -24,6 +25,7 @@ class _FakeConnection extends TransactionalConnection {
   ) async {
     log.add(sql);
     await Future<void>.delayed(Duration.zero);
+    if (failing.contains(sql)) throw StateError('driver: $sql');
     return QueryResult(columns: [], rows: []);
   }
 
@@ -90,6 +92,32 @@ void main() {
           });
       await Future.wait([run(1), run(2)]);
       expect(db.log, ['BEGIN', 'Q1', 'COMMIT', 'BEGIN', 'Q2', 'COMMIT']);
+    });
+
+    test('re-entrant calls throw; rollback failure keeps original error',
+        () async {
+      final db = _FakeConnection();
+      for (final call in <Future<Object?> Function()>[
+        () => db.execute('X'),
+        () => db.transaction<void>((_) async {}),
+        db.close,
+      ]) {
+        await expectLater(
+          db.transaction<Object?>((_) => call()),
+          throwsA(
+            isA<TransactionException>()
+                .having((e) => e.retryable, 'retryable', isFalse),
+          ),
+        );
+      }
+
+      db.failing.addAll(['ROLLBACK', 'ROLLBACK TO SAVEPOINT sp_0']);
+      await expectLater(
+        db.transaction(
+          (tx) => tx.savepoint<void>((_) async => throw ArgumentError('orig')),
+        ),
+        throwsArgumentError,
+      );
     });
   });
 }
