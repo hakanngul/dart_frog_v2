@@ -1,0 +1,17 @@
+name: frogkit_db_conformance
+description: Dev-only conformance suite for FrogKit database adapters.
+version: 0.1.0-dev.1
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  frogkit_db_core: ^0.1.0-dev.1
+  test: ^1.19.2
+
+dev_dependencies:
+  frogkit_db_mysql: ^0.1.0-dev.1
+  frogkit_db_postgres: ^0.1.0-dev.1
+  frogkit_db_sqlite: ^0.1.0-dev.1

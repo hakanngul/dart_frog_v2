@@ -37,7 +37,7 @@ void main() {
         expect((e as TransactionException).retryable, isTrue);
         expect(e.code, code);
       }
-      for (final code in ['08006', '28P01', '57P01', '57P03']) {
+      for (final code in ['08006', '28P01', '57P01', '57P02', '57P03']) {
         expect(
           mapSqlState(code: code, message: 'm'),
           isA<ConnectionException>(),

@@ -178,6 +178,14 @@ void main() {
             throwsA(isA<TransactionException>()),
           );
 
+          // close() inside the action would wait for itself.
+          await db.transaction((tx) async {
+            await expectLater(
+              () => db.close(),
+              throwsA(isA<TransactionException>()),
+            );
+          });
+
           // An action that swallows a database error must not look committed.
           await expectLater(
             db.transaction((tx) async {
@@ -426,6 +434,36 @@ void main() {
           pool.execute('SELECT pg_sleep(2)'),
         ]);
         expect(watch.elapsed, lessThan(const Duration(milliseconds: 3990)));
+
+        // Failing to acquire a session (server-side connection limit) is a
+        // ConnectionException; the callback's own errors pass through.
+        final role = 'frogkit_it_role_${randomId()}';
+        await admin.execute(
+          "CREATE ROLE $role LOGIN PASSWORD 'pw' CONNECTION LIMIT 1",
+        );
+        addTearDown(() => admin.execute('DROP ROLE IF EXISTS $role'));
+        final limited = await PostgresPool.open(
+          Uri.parse(testUrl!).replace(userInfo: '$role:pw').toString(),
+          maxConnections: 2,
+          applicationName: 'frogkit_it_limit_${randomId()}',
+        );
+        addTearDown(limited.close);
+        final busy =
+            limited.transaction((tx) => tx.execute('SELECT pg_sleep(1)'));
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        await expectLater(
+          limited.execute('SELECT 1'),
+          throwsA(isA<ConnectionException>()),
+        );
+        await expectLater(
+          limited.transaction((tx) async {}),
+          throwsA(isA<ConnectionException>()),
+        );
+        await busy;
+        await expectLater(
+          limited.transaction<void>((tx) => throw TimeoutException('mine')),
+          throwsA(isA<TimeoutException>()),
+        );
       });
     });
   });

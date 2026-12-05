@@ -50,14 +50,19 @@ await db.close();
   concurrently on pooled sessions; a transaction stays on one session.
   `open` checks that the server is reachable.
 - `close()` is idempotent, waits for work in flight, then closes all sessions.
-  Later calls throw `ConnectionException`. If `close()` fails it may be retried,
-  but the pool is unusable: further use throws `ConnectionException`.
+  Later calls throw `ConnectionException`. If `close()` fails, the error is
+  rethrown, the pool stays closed (new work throws `ConnectionException`) and
+  `close()` may be retried.
 - Using the pool instead of the `tx` inside a transaction of a pool with
   `maxConnections: 1` waits for the driver's connect timeout and then throws
   `ConnectionException`; always use the `tx` inside the action.
 - `PostgresPool.transaction` runs on one pooled session. If the action swallows
   a database error, COMMIT would silently roll back in PostgreSQL; the adapter
   detects this and throws a non-retryable `TransactionException`.
+
+Never issue `BEGIN`, `COMMIT` or `ROLLBACK` through `execute` or `tx.execute`;
+use `transaction` and `tx.savepoint`. Calling `close()` from inside a
+transaction action throws `TransactionException`.
 
 ## Capabilities
 

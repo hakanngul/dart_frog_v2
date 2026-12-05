@@ -1,0 +1,14 @@
+name: frogkit_db_sqlite
+description: SQLite adapter for FrogKit over the frogkit_db_core SPI, built on package:sqlite3.
+version: 0.1.0-dev.1
+resolution: workspace
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  frogkit_db_core: ^0.1.0-dev.1
+  sqlite3: ^3.9.2
+
+dev_dependencies:
+  test: ^1.19.2

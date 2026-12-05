@@ -1,0 +1,14 @@
+name: frogkit_db_mysql
+description: MySQL and MariaDB adapter for FrogKit over the frogkit_db_core SPI, built on package:mysql_dart.
+version: 0.1.0-dev.1
+resolution: workspace
+
+environment:
+  sdk: ^3.6.0
+
+dependencies:
+  frogkit_db_core: ^0.1.0-dev.1
+  mysql_dart: ^4.0.1
+
+dev_dependencies:
+  test: ^1.19.2
