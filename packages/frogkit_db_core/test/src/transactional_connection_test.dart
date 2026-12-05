@@ -9,6 +9,9 @@ class _FakeConnection extends TransactionalConnection {
   final bool savepointsSupported;
   final log = <String>[];
   final failing = <String>{};
+  final errors = <String, Object>{};
+  bool failClose = false;
+  var _busy = false;
 
   @override
   DatabaseCapabilities get capabilities => DatabaseCapabilities(
@@ -23,14 +26,25 @@ class _FakeConnection extends TransactionalConnection {
     List<Object?> positional,
     Map<String, Object?> named,
   ) async {
+    if (_busy) throw StateError('overlapping statements: $sql');
+    _busy = true;
     log.add(sql);
     await Future<void>.delayed(Duration.zero);
+    _busy = false;
+    final error = errors[sql];
+    if (error != null) Error.throwWithStackTrace(error, StackTrace.current);
     if (failing.contains(sql)) throw StateError('driver: $sql');
     return QueryResult(columns: [], rows: []);
   }
 
   @override
-  Future<void> closeSession() async => log.add('closed');
+  Future<void> closeSession() async {
+    if (failClose) {
+      failClose = false;
+      throw StateError('close failed');
+    }
+    log.add('closed');
+  }
 }
 
 void main() {
@@ -118,6 +132,66 @@ void main() {
         ),
         throwsArgumentError,
       );
+    });
+
+    test('hardening: held set, tx queue, broken session, errors, close',
+        () async {
+      final a = _FakeConnection();
+      final b = _FakeConnection();
+      await expectLater(
+        a.transaction((_) => b.transaction((_) => a.execute('X'))),
+        throwsA(isA<TransactionException>()),
+      );
+
+      final gate = Completer<void>();
+      late Future<Object?> late0;
+      await a.transaction((tx) async {
+        late0 = gate.future.then((_) => a.execute('late'));
+        await Future.wait([tx.execute('q1'), tx.execute('q2')]);
+        await Future.wait([
+          tx.savepoint((sp) => sp.execute('s1')),
+          tx.execute('q3'),
+        ]);
+      });
+      gate.complete();
+      await late0;
+      expect(a.log.last, 'late');
+
+      final c = _FakeConnection();
+      c.errors['BEGIN'] = QueryException('nope', code: '42', cause: 'raw');
+      await expectLater(
+        c.transaction((_) async {}),
+        throwsA(
+          isA<TransactionException>()
+              .having((e) => e.code, 'code', '42')
+              .having((e) => e.cause, 'cause', 'raw'),
+        ),
+      );
+      c.errors['BEGIN'] = TransactionException('t', retryable: true);
+      await expectLater(
+        c.transaction((_) async {}),
+        throwsA(
+          isA<TransactionException>().having((e) => e.retryable, 'r', isTrue),
+        ),
+      );
+      c.errors['BEGIN'] = StateError('plain');
+      await expectLater(
+        c.transaction((_) async {}),
+        throwsA(isA<TransactionException>()),
+      );
+      c.errors.clear();
+      c.failing.add('ROLLBACK');
+      await expectLater(
+        c.transaction<void>((_) async => throw ArgumentError('orig')),
+        throwsArgumentError,
+      );
+      await expectLater(c.execute('X'), throwsA(isA<ConnectionException>()));
+
+      final d = _FakeConnection()..failClose = true;
+      await expectLater(d.close(), throwsStateError);
+      expect(d.isClosed, isFalse);
+      await d.close();
+      expect(d.isClosed, isTrue);
     });
   });
 }
