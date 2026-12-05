@@ -43,7 +43,7 @@ jobs:
       - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1
 
       - name: Install dependencies
-        run: dart pub get --enforce-lockfile
+        run: dart pub get
 
       - name: Run upstream tests
         working-directory: packages/${{ matrix.package }}
