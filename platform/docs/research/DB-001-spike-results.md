@@ -13,7 +13,7 @@ Senaryolar: S1 DDL, S2 CRUD, S3 binding, S4 transaction/savepoint, S5 DDL-in-tra
 |---|---|---|---|---|---|
 | S1 DDL | geçti | geçti | geçti | geçti | geçti (SchemaBuilder) |
 | S2 CRUD | geçti | geçti | geçti | geçti | geçti; `queryRaw` yalnız `List<Map>` döner (`affectedRows`/`lastInsertId` yok) |
-| S3 binding | geçti | geçti | geçti | geçti KALDI: named parametre (PG/MariaDB/MySQL). SQLite typed scalar/bytes: belirleyici değil (A da testte normalize etti) |
+| S3 binding | geçti | geçti | geçti | geçti | KALDI: named parametre (PG/MariaDB/MySQL). SQLite typed scalar/bytes: belirleyici değil (A da testte normalize etti) |
 | S4 transaction/savepoint | geçti | geçti | geçti | geçti | geçti (iç içe transaction = savepoint) |
 | S5 DDL rollback / migration | geçti | geçti | geçti | geçti | migration up/down geçti; rollback sonucu DB'ye göre değişir |
 | S6 hata eşleme | geçti | geçti | geçti | geçti | ham driver exception'ı; belirleyici değil (A'da eşleme adapter koduyla yazıldı, B de ekleyebilir) |
