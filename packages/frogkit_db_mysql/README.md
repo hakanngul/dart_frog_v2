@@ -158,7 +158,7 @@ your action swallows that error, COMMIT throws
 `TransactionException(retryable: true)` instead of silently committing nothing. After the deadlock, `ROLLBACK TO` and
 `RELEASE SAVEPOINT` are no-ops (the server dropped the savepoints) and every
 other statement in that transaction throws the same retryable exception, so
-nothing autocommits.
+nothing is committed automatically.
 
 ## Driver choice
 
