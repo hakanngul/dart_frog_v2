@@ -1,0 +1,14 @@
+name: frogkit_db_postgres
+description: PostgreSQL adapter for FrogKit - single-session connection and thin pool over the frogkit_db_core SPI, built on package:postgres.
+version: 0.1.0-dev.1
+resolution: workspace
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  frogkit_db_core: ^0.1.0-dev.1
+  postgres: ^3.7.0
+
+dev_dependencies:
+  test: ^1.19.2
