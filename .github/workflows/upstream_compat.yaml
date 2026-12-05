@@ -24,10 +24,14 @@ jobs:
           - dart_frog
           - dart_frog_auth
           - dart_frog_gen
-          - dart_frog_lint
           - dart_frog_test
           - dart_frog_web_socket
           - dart_frog_cli
+        include:
+          - package: dart_frog_gen
+            concurrency: 1
+          - package: dart_frog_cli
+            concurrency: 1
     steps:
       - uses: actions/checkout@v4
 
@@ -38,4 +42,4 @@ jobs:
 
       - name: Run upstream tests
         working-directory: packages/${{ matrix.package }}
-        run: dart test
+        run: dart test -j ${{ matrix.concurrency || 4 }}

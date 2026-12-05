@@ -18,6 +18,7 @@ Yöntem: `platform/tool/check_pub_names.sh`, her isim için `https://pub.dev/api
 | `frogkit_auth_supabase` | free | 2026-12-05 | API 404 |
 | `frogkit_auth_oidc` | free | 2026-12-05 | API 404 |
 | `frogkit_auth_sessions` | free | 2026-12-05 | API 404 |
+| `frogkit_auth_password` | free | 2026-12-05 | API 404 |
 | `frogkit_authorization` | free | 2026-12-05 | API 404 |
 | `frogkit_contracts` | free | 2026-12-05 | API 404 |
 | `frogkit_validation` | free | 2026-12-05 | API 404 |
@@ -35,7 +36,7 @@ Yöntem: `platform/tool/check_pub_names.sh`, her isim için `https://pub.dev/api
 
 ## Notlar
 
-- Tablo ARCHITECTURE.md'deki 26 paket adını ve `frogkit` önekini içerir (toplam 27 satır).
+- Tablo ARCHITECTURE.md'deki 27 paket adını ve `frogkit` önekini içerir (toplam 28 satır).
 - "free" yalnızca o anki durumdur; isim yayınlanana kadar rezerve değildir. Rezervasyon ancak ilk yayınla olur (M1 öncesi yayın yok, bkz. `platform/docs/PACKAGING.md`).
 - Benzer isim (typosquat/karışıklık) araması elle yapılmalıdır: https://pub.dev/packages?q=frogkit (sahip işi, henüz yapılmadı).
 - Yeniden kontrol: `bash platform/tool/check_pub_names.sh` (argümansız tüm liste; ya da isimleri argüman verin).

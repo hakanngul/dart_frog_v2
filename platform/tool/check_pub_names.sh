@@ -11,7 +11,7 @@ DEFAULT_NAMES=(
   frogkit_db_core frogkit_db_postgres frogkit_db_mysql frogkit_db_sqlite
   frogkit_orm frogkit_migrations frogkit_orm_generator frogkit_db_frog
   frogkit_auth_jwt frogkit_auth_supabase frogkit_auth_oidc
-  frogkit_auth_sessions frogkit_authorization
+  frogkit_auth_sessions frogkit_auth_password frogkit_authorization
   frogkit_contracts frogkit_validation frogkit_openapi frogkit_client_generator
   frogkit_jobs frogkit_jobs_postgres frogkit_jobs_redis frogkit_scheduler
   frogkit_cache frogkit_cache_redis frogkit_rate_limit
