@@ -6,7 +6,8 @@ adapter: CRUD, named and positional binding, type round-trip, transactions,
 savepoints, DDL in transactions, constraint violations, errors and lifecycle.
 Differences between databases are expectations derived from
 `DatabaseCapabilities` (and a small per-dialect table for bool and `DateTime`
-read-back), so the suite also verifies each capability claim.
+read-back), so the suite also checks the capability claims (behavior-tested except
+`concurrentWriters`, which is only compared).
 
 SQLite always runs. The other targets run when their URL is set; with
 `FROGKIT_REQUIRE_POSTGRES=true` or `FROGKIT_REQUIRE_MYSQL=true` an unset URL

@@ -79,6 +79,7 @@ void runConformanceSuite({
   group('conformance: $name', () {
     late DatabaseConnection db;
     late List<String> tables;
+    var opened = false;
 
     /// A random-suffixed table name, dropped after the test.
     String table(String prefix) {
@@ -101,16 +102,22 @@ void runConformanceSuite({
 
     setUp(() async {
       tables = [];
+      opened = false;
       db = await open();
+      opened = true;
     });
 
     tearDown(() async {
-      if (!db.isClosed) {
-        for (final t in tables.reversed) {
-          await db.execute('DROP TABLE IF EXISTS $t');
+      if (!opened) return;
+      try {
+        if (!db.isClosed) {
+          for (final t in tables.reversed) {
+            await db.execute('DROP TABLE IF EXISTS $t');
+          }
         }
+      } finally {
+        await db.close();
       }
-      await db.close();
     });
 
     test('claims the expected capabilities', () {
@@ -153,16 +160,21 @@ void runConformanceSuite({
       expect(await count(t), 0);
     });
 
-    test('RETURNING where supported', () async {
-      if (!capabilities.returning) return;
+    test('UPDATE ... RETURNING follows the returning capability', () async {
       final t = table('ret');
       await db.execute('CREATE TABLE $t (id ${dialect.autoId}, s VARCHAR(50))');
-      final r = await db.execute(
-        'INSERT INTO $t (s) VALUES (@s) RETURNING id, s',
-        named: {'s': 'x'},
+      await db.execute('INSERT INTO $t (s) VALUES (@s)', named: {'s': 'x'});
+      final withReturning = isA<QueryResult>()
+          .having((r) => r.rows.single['s'], 'row s', 'y')
+          .having((r) => r.rows.single['id'], 'row id', isNotNull);
+      final matcher = [
+        throwsA(isA<QueryException>()),
+        completion(withReturning),
+      ];
+      await expectLater(
+        db.execute('UPDATE $t SET s = @s RETURNING id, s', named: {'s': 'y'}),
+        matcher[capabilities.returning ? 1 : 0],
       );
-      expect(r.rows.single['s'], 'x');
-      expect(r.rows.single['id'], isNotNull);
     });
 
     test('positional and named together throw ArgumentError', () async {
@@ -207,7 +219,10 @@ void runConformanceSuite({
           'f': null,
         },
       );
-      final rows = (await db.execute('SELECT * FROM $t ORDER BY id')).rows;
+      final rows = (await db.execute(
+        'SELECT * FROM $t WHERE id > ${ph(1)} ORDER BY id',
+        positional: [0],
+      )).rows;
       expect(rows[0]['n'], 1 << 40);
       expect(rows[0]['d'], 1.5);
       expect(rows[0]['s'], 'héllo');
@@ -291,6 +306,7 @@ void runConformanceSuite({
           final e = await violation(sql, positional: [_secret]);
           expect(e.kind, expected);
           expect(e.message, isNot(contains(_secret)));
+          expect(e.toString(), isNot(contains(_secret)));
         });
       }
 

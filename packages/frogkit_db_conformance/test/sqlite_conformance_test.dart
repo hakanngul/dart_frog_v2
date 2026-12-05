@@ -1,13 +1,23 @@
 import 'dart:io';
 
 import 'package:frogkit_db_conformance/frogkit_db_conformance.dart';
+import 'package:frogkit_db_core/frogkit_db_core.dart';
 import 'package:frogkit_db_sqlite/frogkit_db_sqlite.dart';
 import 'package:test/test.dart';
+
+const _capabilities = DatabaseCapabilities(
+  dialect: 'sqlite',
+  positionalPlaceholder: PositionalPlaceholder.questionMark,
+  transactionalDdl: true,
+  returning: true,
+  savepoints: true,
+  lastInsertId: true,
+);
 
 void main() {
   runConformanceSuite(
     name: 'sqlite in-memory',
-    capabilities: SqliteConnection.sqliteCapabilities,
+    capabilities: _capabilities,
     open: SqliteConnection.inMemory,
   );
 
@@ -17,7 +27,7 @@ void main() {
 
   runConformanceSuite(
     name: 'sqlite file',
-    capabilities: SqliteConnection.sqliteCapabilities,
+    capabilities: _capabilities,
     open: () => SqliteConnection.open(
       '${dir.path}/${DateTime.now().microsecondsSinceEpoch}.db',
     ),
