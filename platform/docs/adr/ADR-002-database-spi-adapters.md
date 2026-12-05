@@ -21,7 +21,7 @@ PostgreSQL, MySQL/MariaDB ve SQLite'ın dialect ve driver özellikleri farklıd�
 ## Open questions
 
 - Ortak SPI'ın tam yüzeyi (`DatabaseConnection`, `Transaction`, `QueryExecutor`, `Row`, capability modeli) DB-001 spike sonucuna göre kesinleşecek.
-- Driver seçimi (her motor için) prototip kanıtına bağlı.
+- Driver seçimi (her motor için): bkz. [ADR-009](ADR-009-database-drivers-and-orm.md) (kabul bekliyor).
 
 ## Review record
 

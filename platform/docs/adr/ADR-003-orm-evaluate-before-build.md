@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Proposed — superseded by [ADR-009](ADR-009-database-drivers-and-orm.md) once accepted
 
 ## Context
 
