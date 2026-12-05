@@ -35,7 +35,10 @@
     "CANTOPEN",
     "NOTADB",
     "IOERR",
-    "TINYINT"
+    "TINYINT",
+    "VARBINARY",
+    "LONGTEXT",
+    "MEDIUMTEXT"
   ],
   "globRoot": "${cwd}",
   "ignorePaths": ["platform/**", "docs/specs/**"],

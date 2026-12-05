@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -80,14 +81,16 @@ void main() {
             'CREATE TABLE $t (id INT AUTO_INCREMENT PRIMARY KEY, '
             'name VARCHAR(50), ts DATETIME(6), tsp TIMESTAMP(6) NULL, '
             'd DATE, flag TINYINT(1), data BLOB, n DECIMAL(10,2), j JSON, '
-            'x DOUBLE, f FLOAT, small TINYINT)',
+            'x DOUBLE, f FLOAT, small TINYINT, txt TEXT)',
           );
           final when = DateTime.parse('2024-05-06T07:08:09.123456+03:00');
           final bytes = Uint8List.fromList([0, 1, 2, 255]);
+          const text = 'Ğüşçö 日本 😀';
           final inserted = await db.execute(
-            'INSERT INTO $t (name, ts, tsp, d, flag, data, n, j, x, f, small) '
+            'INSERT INTO $t '
+            '(name, ts, tsp, d, flag, data, n, j, x, f, small, txt) '
             'VALUES (@name, @ts, @ts, @d, @flag, @data, 1.50, '
-            '\'{"a":1}\', @x, @f, 5)',
+            '\'{"a":1}\', @x, @f, 5, @txt)',
             named: {
               'name': 'one',
               'ts': when,
@@ -95,7 +98,8 @@ void main() {
               'flag': true,
               'data': bytes,
               'x': 2.5,
-              'f': 1.5,
+              'f': 1.1,
+              'txt': text,
             },
           );
           expect(inserted.affectedRows, 1);
@@ -109,7 +113,8 @@ void main() {
           expect(second.lastInsertId, 2);
 
           // The same rows through the text and the binary protocol.
-          final text = (await db.execute('SELECT * FROM $t ORDER BY id')).rows;
+          final textRows =
+              (await db.execute('SELECT * FROM $t ORDER BY id')).rows;
           final binary = (await db.execute(
             'SELECT * FROM $t WHERE id > @z ORDER BY id',
             named: {'z': 0},
@@ -117,9 +122,9 @@ void main() {
               .rows;
           expect(
             [for (final r in binary) r.toMap()],
-            equals([for (final r in text) r.toMap()]),
+            equals([for (final r in textRows) r.toMap()]),
           );
-          final first = text.first;
+          final first = textRows.first;
           expect(first['name'], 'one');
           expect((first['ts']! as DateTime).isUtc, isTrue);
           expect(first['ts'], when.toUtc());
@@ -128,13 +133,14 @@ void main() {
           expect(first['flag'], isTrue);
           expect(first['data'], bytes);
           expect(first['x'], 2.5);
-          expect(first['f'], 1.5);
+          expect(first['f'], 1.1);
+          expect(first['txt'], text);
           expect(first['small'], 5);
           expect(first['n'], isNotNull);
-          expect(first['j'], isNotNull);
-          expect(text.last['name'], isNull);
-          expect(text.last['flag'], isFalse);
-          expect(text.last['ts'], when.toUtc());
+          expect(jsonDecode(first['j']! as String), {'a': 1});
+          expect(textRows.last['name'], isNull);
+          expect(textRows.last['flag'], isFalse);
+          expect(textRows.last['ts'], when.toUtc());
 
           final updated = await db.execute(
             'UPDATE $t SET name = @n WHERE id > 0',
@@ -362,14 +368,18 @@ void main() {
       }
     });
 
+    // `swallow`: the action catches the deadlock and goes on. `inSavepoint`:
+    // the deadlocking statement runs inside a savepoint.
     Future<Object?> deadlockRun(
       DatabaseConnection db,
       String t,
       int first,
       int second,
       Completer<void> mine,
-      Completer<void> other, {
+      Completer<void> other,
+      List<bool> guarded, {
       required bool swallow,
+      required bool inSavepoint,
     }) =>
         db.transaction((tx) async {
           await tx.execute(
@@ -378,19 +388,42 @@ void main() {
           );
           mine.complete();
           await other.future;
-          final update = tx.execute(
-            'UPDATE $t SET v = v + 1 WHERE id = @id',
-            named: {'id': second},
-          );
-          if (swallow) {
-            await update.then<void>((_) {}, onError: (Object _) {});
-          } else {
+          final sql = 'UPDATE $t SET v = v + 1 WHERE id = @id';
+          final update = inSavepoint
+              ? tx.savepoint(
+                  (sp) => sp.execute(
+                    sql,
+                    named: {'id': second},
+                  ),
+                )
+              : tx.execute(sql, named: {'id': second});
+          if (!swallow) {
             await update;
+            return;
+          }
+          try {
+            await update;
+          } on TransactionException {
+            // The server rolled everything back: nothing may autocommit.
+            try {
+              await tx.execute(
+                'INSERT INTO $t VALUES (@id, 0)',
+                named: {'id': 100 + first},
+              );
+            } on TransactionException catch (e) {
+              guarded.add(e.retryable);
+            }
           }
         }).then<Object?>((_) => null, onError: (Object e) => e);
 
-    for (final swallow in [false, true]) {
-      test('deadlock is retryable (swallowed error: $swallow)', () async {
+    for (final (swallow, inSavepoint) in [
+      (false, false),
+      (true, false),
+      (true, true),
+    ]) {
+      test(
+          'deadlock is retryable (swallowed: $swallow, '
+          'savepoint: $inSavepoint)', () async {
         final t = table('dead');
         await admin.execute(
           'CREATE TABLE $t (id INT PRIMARY KEY, v INT) ENGINE=InnoDB',
@@ -402,9 +435,28 @@ void main() {
         addTearDown(b.close);
         final aReady = Completer<void>();
         final bReady = Completer<void>();
+        final guarded = <bool>[];
+        Future<Object?> run(
+          DatabaseConnection db,
+          int first,
+          int second,
+          Completer<void> mine,
+          Completer<void> other,
+        ) =>
+            deadlockRun(
+              db,
+              t,
+              first,
+              second,
+              mine,
+              other,
+              guarded,
+              swallow: swallow,
+              inSavepoint: inSavepoint,
+            );
         final results = await Future.wait([
-          deadlockRun(a, t, 1, 2, aReady, bReady, swallow: swallow),
-          deadlockRun(b, t, 2, 1, bReady, aReady, swallow: swallow),
+          run(a, 1, 2, aReady, bReady),
+          run(b, 2, 1, bReady, aReady),
         ]);
         final failed = results.whereType<Object>().toList();
         expect(failed, hasLength(1));
@@ -419,6 +471,16 @@ void main() {
                 swallow,
               ),
         );
+        // Statements after the caught deadlock failed (retryable) and the
+        // insert did not persist.
+        expect(guarded, swallow ? [true] : isEmpty);
+        final stray = await admin.execute(
+          'SELECT count(*) AS n FROM $t WHERE id >= 100',
+        );
+        expect(stray.rows.single['n'], 0);
+        // Neither session is broken (a broken one throws ConnectionException).
+        await a.execute('SELECT 1');
+        await b.execute('SELECT 1');
       });
     }
 
@@ -579,13 +641,22 @@ void main() {
         addTearDown(pool.close);
         expect((await pool.execute('SELECT 7 AS v')).rows.single['v'], 7);
         await proxy.stop();
-        await Future<void>.delayed(const Duration(milliseconds: 300));
-        await expectLater(
-          pool.execute('SELECT 1'),
-          throwsA(
-            isA<ConnectionException>()
-                .having((e) => e.message, 'message', contains('acquire')),
-          ),
+        // Poll until the pool has noticed the dead idle connection and the
+        // next call fails while acquiring a new one.
+        Object? last;
+        for (var i = 0; i < 40; i++) {
+          try {
+            await pool.execute('SELECT 1');
+          } on ConnectionException catch (e) {
+            last = e;
+            if (e.message.contains('acquire')) break;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+        expect(
+          last,
+          isA<ConnectionException>()
+              .having((e) => e.message, 'message', contains('acquire')),
         );
         await expectLater(
           pool.transaction((tx) async {}),

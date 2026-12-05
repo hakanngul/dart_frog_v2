@@ -50,4 +50,10 @@ void main() {
       ),
     );
   });
+
+  test('a name followed by a non-ASCII or dollar character is rejected', () {
+    for (final sql in [r'SELECT @a$b', 'SELECT @aü']) {
+      expect(() => rewriteNamed(sql, {'a': 1}), throwsArgumentError);
+    }
+  });
 }

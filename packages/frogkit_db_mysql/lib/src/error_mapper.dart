@@ -71,11 +71,21 @@ DatabaseException mapErrno({
 /// driver client error then means the connection is gone.
 DatabaseException mapMysqlError(Object error, {bool sessionOpen = true}) {
   if (error is my.MySQLServerException) {
-    return mapErrno(
+    final mapped = mapErrno(
       errno: error.errorCode,
       message: error.message,
       cause: error,
     );
+    // A gone session reports whatever the server said last; only constraint
+    // violations of a statement that really ran stay what they are.
+    if (!sessionOpen && mapped is! ConstraintViolationException) {
+      return ConnectionException(
+        'Connection error [${mapped.code}]',
+        code: mapped.code,
+        cause: error,
+      );
+    }
+    return mapped;
   }
   // Socket and TLS errors (all `IOException`s) and timeouts are connection
   // problems; other client errors are connection problems only when the

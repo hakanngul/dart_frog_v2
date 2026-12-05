@@ -81,4 +81,23 @@ void main() {
     expect(closed.message, isNot(contains(secret)));
     expect(mapMysqlError(StateError(secret)).message, isNot(contains(secret)));
   });
+
+  test('with a gone session server errors are connection errors', () {
+    const syntax = MySQLServerException(secret, 1064);
+    final gone = mapMysqlError(syntax, sessionOpen: false);
+    expect(gone, isA<ConnectionException>());
+    expect(gone.code, '1064');
+    expect(gone.message, isNot(contains(secret)));
+    expect(gone.cause, same(syntax));
+    const deadlock = MySQLServerException(secret, 1213);
+    expect(
+      mapMysqlError(deadlock, sessionOpen: false),
+      isA<ConnectionException>(),
+    );
+    const unique = MySQLServerException(secret, 1062);
+    expect(
+      mapMysqlError(unique, sessionOpen: false),
+      isA<ConstraintViolationException>(),
+    );
+  });
 }

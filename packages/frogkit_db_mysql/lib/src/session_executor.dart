@@ -92,17 +92,27 @@ abstract class MysqlSession extends TransactionalConnection {
       _inTransaction = true;
       _rolledBack = false;
     }
-    // After a deadlock (1213) the server has already rolled back the whole
-    // transaction; a COMMIT would succeed and commit nothing. Core rolls
-    // back when this throws.
-    if (sql == commitSql && _rolledBack) {
-      throw TransactionException(
-        'transaction rolled back by a deadlock; retry',
-        retryable: true,
-        code: '1213',
-      );
+    if (_inTransaction && _rolledBack) {
+      // After a deadlock (1213) the server has already rolled back the whole
+      // transaction and dropped its savepoints. Savepoint control is a no-op
+      // (so core does not mark the session broken), ROLLBACK runs, and every
+      // other statement, COMMIT included, fails instead of autocommitting.
+      if (sql.startsWith(rollbackToSavepointSql('')) ||
+          sql.startsWith(releaseSavepointSql(''))) {
+        return QueryResult(columns: const [], rows: const []);
+      }
+      if (sql != rollbackSql) {
+        throw TransactionException(
+          'transaction rolled back by a deadlock; retry',
+          retryable: true,
+          code: '1213',
+        );
+      }
     }
-    if (sql == commitSql || sql == rollbackSql) _inTransaction = false;
+    if (sql == commitSql || sql == rollbackSql) {
+      _inTransaction = false;
+      _rolledBack = false;
+    }
     try {
       return await runStatement(driver, sql, positional, named);
     } on DatabaseException catch (e) {

@@ -83,7 +83,13 @@ final class TestProxy {
     final target = Uri.parse(testUrl!);
     final proxy = TestProxy._(await ServerSocket.bind('127.0.0.1', 0));
     proxy._server.listen((client) async {
-      final upstream = await Socket.connect(target.host, target.port);
+      final Socket upstream;
+      try {
+        upstream = await Socket.connect(target.host, target.port);
+      } on Object {
+        client.destroy();
+        return;
+      }
       proxy._sockets
         ..add(client)
         ..add(upstream);

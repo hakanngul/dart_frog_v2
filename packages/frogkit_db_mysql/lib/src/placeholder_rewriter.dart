@@ -80,6 +80,15 @@ bool _isBlank(int c) => c == 0x20 || c == 0x09 || c == 0x0A || c == 0x0D;
       while (j < n && _isIdentChar(sql.codeUnitAt(j))) {
         j++;
       }
+      // `@name$x` or `@nameü` would be a different identifier in MySQL.
+      if (j < n) {
+        final after = sql.codeUnitAt(j);
+        if (after > 0x7F || after == 0x24) {
+          throw ArgumentError(
+            'Parameter name must be followed by a non-identifier character',
+          );
+        }
+      }
       final name = sql.substring(i + 1, j);
       if (!named.containsKey(name)) {
         throw ArgumentError.value(name, 'named', 'missing parameter');

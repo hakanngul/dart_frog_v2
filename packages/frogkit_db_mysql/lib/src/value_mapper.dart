@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:frogkit_db_core/frogkit_db_core.dart';
 import 'package:mysql_dart/mysql_dart.dart' as my;
 
@@ -11,16 +9,19 @@ enum ColumnKind {
   /// Integer types become `int`.
   integer,
 
-  /// `FLOAT` and `DOUBLE` become `double`.
+  /// `DOUBLE` becomes `double`.
   floating,
+
+  /// `FLOAT` becomes `double` rounded to 7 significant digits, so the text
+  /// and the binary protocol agree.
+  float,
 
   /// `DATE`, `DATETIME` and `TIMESTAMP` become a UTC `DateTime`.
   dateTime,
 
-  /// Binary and blob columns stay `Uint8List`.
-  bytes,
-
-  /// `DECIMAL`, `JSON`, text and everything else pass through.
+  /// `DECIMAL`, `JSON`, text, blob and everything else pass through (the
+  /// driver decodes `TEXT` columns, which have blob type codes, to `String`
+  /// and keeps real binary data as `Uint8List`).
   passthrough,
 }
 
@@ -38,10 +39,6 @@ const _typeDateTime = 0x0C;
 const _typeYear = 0x0D;
 const _typeTimestamp2 = 0x11;
 const _typeDateTime2 = 0x12;
-const _typeTinyBlob = 0xF9;
-const _typeMediumBlob = 0xFA;
-const _typeLongBlob = 0xFB;
-const _typeBlob = 0xFC;
 
 /// Decides how a column of protocol type code [type] and display [length] is
 /// normalized. `TINYINT(1)` (length 1) is the boolean convention.
@@ -54,18 +51,14 @@ ColumnKind columnKind(int type, int length) => switch (type) {
       _typeInt24 ||
       _typeYear =>
         ColumnKind.integer,
-      _typeFloat || _typeDouble => ColumnKind.floating,
+      _typeFloat => ColumnKind.float,
+      _typeDouble => ColumnKind.floating,
       _typeDate ||
       _typeDateTime ||
       _typeDateTime2 ||
       _typeTimestamp ||
       _typeTimestamp2 =>
         ColumnKind.dateTime,
-      _typeTinyBlob ||
-      _typeMediumBlob ||
-      _typeLongBlob ||
-      _typeBlob =>
-        ColumnKind.bytes,
       _ => ColumnKind.passthrough,
     };
 
@@ -87,7 +80,8 @@ DateTime? _parseUtc(Object value) {
     );
   }
   final m = _dateTimePattern.firstMatch(value.toString());
-  if (m == null) return null;
+  // The message must not echo the value.
+  if (m == null) throw const FormatException('Unexpected date format');
   int part(int group) => int.parse(m.group(group) ?? '0');
   final year = part(1);
   final month = part(2);
@@ -112,7 +106,8 @@ DateTime? _parseUtc(Object value) {
 ///
 /// The driver returns text-protocol and binary-protocol values as strings (or
 /// `Uint8List` for blobs), so the result is the same for both. A `BIGINT
-/// UNSIGNED` above 2^63 - 1 stays a `BigInt`; a zero date becomes `null`.
+/// UNSIGNED` above 2^63 - 1 stays a `BigInt`; a zero date becomes `null`; any
+/// other malformed date throws [FormatException].
 Object? normalizeValue(Object? value, ColumnKind kind) {
   if (value == null) return null;
   switch (kind) {
@@ -127,14 +122,12 @@ Object? normalizeValue(Object? value, ColumnKind kind) {
     case ColumnKind.floating:
       if (value is num) return value.toDouble();
       return double.parse(value.toString());
+    case ColumnKind.float:
+      final d =
+          value is num ? value.toDouble() : double.parse(value.toString());
+      return double.parse(d.toStringAsPrecision(7));
     case ColumnKind.dateTime:
       return _parseUtc(value);
-    case ColumnKind.bytes:
-      return value is Uint8List
-          ? value
-          : Uint8List.fromList(
-              value.toString().codeUnits,
-            );
     case ColumnKind.passthrough:
       return value;
   }

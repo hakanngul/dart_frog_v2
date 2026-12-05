@@ -13,7 +13,8 @@ void main() {
     expect(columnKind(0x05, 22), ColumnKind.floating);
     expect(columnKind(0x0C, 19), ColumnKind.dateTime);
     expect(columnKind(0x07, 19), ColumnKind.dateTime);
-    expect(columnKind(0xFC, 65535), ColumnKind.bytes);
+    expect(columnKind(0xFC, 65535), ColumnKind.passthrough);
+    expect(columnKind(0x04, 12), ColumnKind.float);
     expect(columnKind(0xF6, 10), ColumnKind.passthrough);
     expect(columnKind(0xF5, 0), ColumnKind.passthrough);
   });
@@ -33,9 +34,14 @@ void main() {
     expect(normalizeValue('1.5', ColumnKind.floating), 1.5);
     expect(normalizeValue(2, ColumnKind.floating), 2.0);
     expect(normalizeValue('1.25', ColumnKind.passthrough), '1.25');
+    // TEXT columns have blob type codes: text stays text, bytes stay bytes.
     final bytes = Uint8List.fromList([1, 2]);
-    expect(normalizeValue(bytes, ColumnKind.bytes), same(bytes));
-    expect(normalizeValue('ab', ColumnKind.bytes), [97, 98]);
+    expect(normalizeValue(bytes, ColumnKind.passthrough), same(bytes));
+    expect(normalizeValue('Ğü 日本', ColumnKind.passthrough), 'Ğü 日本');
+    // FLOAT: the binary protocol prints float32 with double precision.
+    expect(normalizeValue('1.100000023841858', ColumnKind.float), 1.1);
+    expect(normalizeValue('1.1', ColumnKind.float), 1.1);
+    expect(normalizeValue(2, ColumnKind.float), 2.0);
   });
 
   test('dates become UTC from components, zero dates become null', () {
@@ -57,7 +63,16 @@ void main() {
     expect(fromDriver.hour, 4);
     expect(normalizeValue('0000-00-00', ColumnKind.dateTime), isNull);
     expect(normalizeValue('2024-00-10', ColumnKind.dateTime), isNull);
-    expect(normalizeValue('garbage', ColumnKind.dateTime), isNull);
+    expect(
+      () => normalizeValue('garbage-2024', ColumnKind.dateTime),
+      throwsA(
+        isA<FormatException>().having(
+          (e) => e.toString(),
+          'message',
+          isNot(contains('garbage')),
+        ),
+      ),
+    );
   });
 
   test('prepareParam and buildQueryResult', () {

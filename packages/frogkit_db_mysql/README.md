@@ -72,7 +72,9 @@ await db.close();
 Never issue `START TRANSACTION`, `BEGIN`, `COMMIT`, `ROLLBACK` or
 `SAVEPOINT` through `execute` or `tx.execute`; use `transaction` and
 `tx.savepoint`. The adapter tracks transaction state from its own control
-statements only.
+statements only. Likewise, do not run session-changing SQL (`SET ...`,
+`START TRANSACTION`) through `MysqlPool.execute`: the driver does not reset a
+connection when it returns to the pool, so the change leaks into later work.
 
 ## Parameters: `@name` and `?`
 
@@ -84,7 +86,11 @@ statements only.
   `/* */` block comments. `@@system_var` is left untouched. Any other
   `@identifier` outside literals is a parameter when `named` is given, so
   user variables (`@x := 1`) cannot be combined with `named` unless the
-  name is passed too.
+  name is passed too. A name followed directly by a non-ASCII character or
+  `$` (`@a$b`, `@aü`) throws `ArgumentError`.
+- Executable comments (`/*! ... */`, `/*M! ... */`) are skipped like other
+  comments. The lexer assumes the default `sql_mode` quoting: servers using
+  `NO_BACKSLASH_ESCAPES` or `ANSI_QUOTES` are not supported.
 - A repeated name binds the same value each time. A name missing from
   `named` throws `ArgumentError`.
 - With `positional`, the SQL (with `?`) is passed unchanged. `positional` and
@@ -116,10 +122,15 @@ Reading (the same result for text and binary protocol):
 |---|---|
 | `DATETIME`, `TIMESTAMP`, `DATE` | UTC `DateTime` built from the returned components (zero dates: `null`) |
 | `TINYINT(1)` | `bool` |
-| `BLOB` family | `Uint8List` |
+| `BLOB` family | `Uint8List` (`TEXT` columns use blob type codes; the driver decodes them to `String`) |
+| `FLOAT` | `double` rounded to 7 significant digits (the text and binary protocol agree) |
+| `BINARY`, `VARBINARY` | read back **lossy** (the driver decodes them as text); store binary data in `BLOB` columns |
 | integer types | `int` (`BIGINT UNSIGNED` above 2^63-1: `BigInt`) |
-| `FLOAT`, `DOUBLE` | `double` |
+| `DOUBLE` | `double` |
 | `DECIMAL`, `JSON`, text, others | as the driver returns them |
+
+A non-zero date the adapter cannot parse throws `FormatException` (only zero
+dates become `null`).
 
 ## Errors
 
@@ -130,16 +141,24 @@ The MySQL errno decides the exception. `code` is the errno as a string and
 |---|---|
 | 1062, 1586 unique; 1048, 1364 not null; 1451, 1452 foreign key; 3819, 4025 check | `ConstraintViolationException` |
 | 1213 deadlock, 1205 lock wait timeout | `TransactionException(retryable: true)` |
-| 1040, 1044, 1045, 1049, 1053, 1927, 2006, 2013, 4031; socket, TLS and timeout errors; driver client errors once the session is gone | `ConnectionException` |
+| 1040, 1044, 1045, 1049, 1053, 1158-1161, 1184, 1927, 2006, 2013, 4031; socket, TLS and timeout errors; driver client errors once the session is gone | `ConnectionException` |
 | 1064, 1146, 1054 | `QueryException` with the driver message |
 | everything else | `QueryException('Query failed [errno]')` |
+
+When the driver session is already gone, every server error except a
+constraint violation is a `ConnectionException`.
 
 Error-message policy: the adapter never classifies by message text, and
 `message` never contains bound values or driver detail, except for 1064, 1146
 and 1054 (syntax, unknown table or column), which use the driver message.
+That message can echo the SQL text near the error (inline literals you wrote
+into the SQL, never bound values).
 After a deadlock (1213) the server has rolled back the whole transaction; if
 your action swallows that error, COMMIT throws
-`TransactionException(retryable: true)` instead of silently committing nothing.
+`TransactionException(retryable: true)` instead of silently committing nothing. After the deadlock, `ROLLBACK TO` and
+`RELEASE SAVEPOINT` are no-ops (the server dropped the savepoints) and every
+other statement in that transaction throws the same retryable exception, so
+nothing autocommits.
 
 ## Driver choice
 
