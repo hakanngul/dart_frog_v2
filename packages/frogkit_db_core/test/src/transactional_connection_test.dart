@@ -193,5 +193,38 @@ void main() {
       await d.close();
       expect(d.isClosed, isTrue);
     });
+
+    test('savepoint re-entry throws; commit drains queue and keeps kind',
+        () async {
+      final db = _FakeConnection();
+      await expectLater(
+        db.transaction((tx) => tx.savepoint((_) => tx.execute('x'))),
+        throwsA(isA<TransactionException>()),
+      );
+      await expectLater(
+        db.transaction(
+          (tx) => tx.savepoint((sp) => sp.savepoint((_) => sp.execute('y'))),
+        ),
+        throwsA(isA<TransactionException>()),
+      );
+
+      db.log.clear();
+      await db.transaction((tx) async {
+        unawaited(tx.execute('u'));
+      });
+      expect(db.log, ['BEGIN', 'u', 'COMMIT']);
+
+      db.errors['COMMIT'] = ConstraintViolationException(
+        'deferred',
+        kind: ConstraintKind.foreignKey,
+      );
+      await expectLater(
+        db.transaction((_) async {}),
+        throwsA(
+          isA<ConstraintViolationException>()
+              .having((e) => e.kind, 'kind', ConstraintKind.foreignKey),
+        ),
+      );
+    });
   });
 }

@@ -4,6 +4,9 @@ import 'package:frogkit_db_core/src/database_connection.dart';
 import 'package:frogkit_db_core/src/exceptions.dart';
 import 'package:frogkit_db_core/src/query_result.dart';
 
+/// Zone key holding the transactions whose queue a running savepoint holds.
+final Object _queueKey = Object();
+
 /// Zone key holding the set of transactions that enclose the running code.
 final Object _heldKey = Object();
 
@@ -17,7 +20,8 @@ final Object _heldKey = Object();
 /// use this class for the pool itself, only per checked-out session.
 ///
 /// If a rollback fails while handling an error, the session is marked broken:
-/// later operations throw `ConnectionException` and the adapter must reopen.
+/// later operations throw `ConnectionException`. The open transaction is NOT
+/// rolled back then: adapters and callers must discard the session.
 /// `close` marks the connection closed only after `closeSession` succeeds, so
 /// a failed close can be retried.
 abstract class TransactionalConnection implements DatabaseConnection {
@@ -80,11 +84,13 @@ abstract class TransactionalConnection implements DatabaseConnection {
             () => action(tx),
             zoneValues: {_heldKey: held},
           );
+          await tx._queue.drain();
           tx._active = false;
           await _control(commitSql);
           return result;
         } on Object {
           tx._active = false;
+          await tx._queue.drain();
           await _tryRun(rollbackSql);
           rethrow;
         }
@@ -119,7 +125,11 @@ abstract class TransactionalConnection implements DatabaseConnection {
     try {
       await _run(sql);
     } on Object catch (e) {
-      if (e is TransactionException || e is ConnectionException) rethrow;
+      if (e is TransactionException ||
+          e is ConnectionException ||
+          e is ConstraintViolationException) {
+        rethrow;
+      }
       throw TransactionException(
         e is DatabaseException ? e.message : 'transaction control failed',
         code: e is DatabaseException ? e.code : null,
@@ -175,6 +185,9 @@ abstract class TransactionalConnection implements DatabaseConnection {
 class _Queue {
   Future<void> _tail = Future<void>.value();
 
+  /// Completes when everything queued so far has finished.
+  Future<void> drain() => _tail;
+
   Future<T> run<T>(Future<T> Function() body) async {
     final previous = _tail;
     final done = Completer<void>();
@@ -195,12 +208,23 @@ class _SessionTransaction implements Transaction {
   final _Queue _queue = _Queue();
   bool _active = true;
 
-  Future<T> _serial<T>(Future<T> Function() body) => _queue.run(() {
-        if (!_active) {
-          throw TransactionException('transaction is no longer active');
-        }
-        return body();
-      });
+  /// True while a savepoint action holds this transaction's queue.
+  bool _holding = false;
+
+  Future<T> _serial<T>(Future<T> Function() body) {
+    final held = Zone.current[_queueKey] as Set<_SessionTransaction>?;
+    if (_holding && held != null && held.contains(this)) {
+      return Future<T>.error(
+        TransactionException('use the savepoint tx passed to the action'),
+      );
+    }
+    return _queue.run(() {
+      if (!_active) {
+        throw TransactionException('transaction is no longer active');
+      }
+      return body();
+    });
+  }
 
   @override
   Future<QueryResult> execute(
@@ -211,6 +235,20 @@ class _SessionTransaction implements Transaction {
       _serial(() => _connection._run(sql, positional, named));
 
   @override
-  Future<T> savepoint<T>(Future<T> Function(Transaction tx) action) =>
-      _serial(() => _connection._savepoint(action));
+  Future<T> savepoint<T>(Future<T> Function(Transaction tx) action) {
+    final held = <_SessionTransaction>{
+      ...(Zone.current[_queueKey] as Set<_SessionTransaction>? ?? const {}),
+      this,
+    };
+    return _serial(() async {
+      _holding = true;
+      try {
+        return await _connection._savepoint(
+          (sp) => runZoned(() => action(sp), zoneValues: {_queueKey: held}),
+        );
+      } finally {
+        _holding = false;
+      }
+    });
+  }
 }
