@@ -2,7 +2,7 @@
 
 Tarih: 2026-12-05. Ortam: Dart 3.14.2; PostgreSQL 17, MariaDB 11, MySQL 8.4 (Docker), SQLite (dosya + `:memory:`).
 Kod: `platform/spikes/db-001/` (`raw_spi/` = yaklaşım A, `orm_ormed/` = yaklaşım B). Aday listesi: [DB-001-candidates.md](DB-001-candidates.md). Karar: [ADR-009](../adr/ADR-009-database-drivers-and-orm.md).
-Senaryolar: S1 DDL, S2 CRUD, S3 binding, S4 transaction/savepoint, S5 DDL-in-transaction, S6 hata eşleme (tanım: `docs/specs/archive/s1-database.md`).
+Senaryolar: S1 DDL, S2 CRUD, S3 binding, S4 transaction/savepoint, S5 DDL-in-transaction, S6 hata eşleme (tanım: `platform/docs/specs/s1-database.md`).
 
 - **A** = ince kendi SPI'ı, ham driver'lar: `postgres` 3.7.0, `sqlite3` 3.9.2, `mysql_dart` 4.0.1.
 - **B** = `ormed` 0.4.0 (codegen'siz "direct" mod; `ormed_postgres/mysql/sqlite`).

@@ -1,6 +1,6 @@
 # DB-001 spike (throwaway)
 
-Compares two approaches on the same scenarios S1-S6 (see `docs/specs/archive/s1-database.md`):
+Compares two approaches on the same scenarios S1-S6 (see `platform/docs/specs/s1-database.md`):
 
 - `raw_spi/`: approach A, thin own SPI over `postgres`, `sqlite3`, `mysql_dart`.
 - `orm_ormed/`: approach B, `ormed`.

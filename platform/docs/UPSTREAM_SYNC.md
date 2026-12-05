@@ -17,7 +17,7 @@ https://github.com/dart-frog-dev/dart_frog.git
 
 - `main`: düzenli upstream merge'leri ve PR ile gelen fork çalışması. `development` branch'inden `main`'e geçiş yalnızca sahibinin onayıyla yapılır.
 - `development`: entegrasyon branch'i. Tüm iş önce buraya iner.
-- `feat/*` ve `sef/*`: özellik çalışması; PR ile `development`'a birleşir.
+- `feat/*`: özellik çalışması; PR ile `development`'a birleşir.
 - `sync/upstream-YYYYMMDD`: upstream senkronizasyon branch'leri. Sync PR'ları, "iş önce `development`'a iner" kuralının açık istisnasıdır ve doğrudan `main`'e gider.
 - `main` üzerinde rebase veya force-push yapılmaz.
 
@@ -45,7 +45,7 @@ https://github.com/dart-frog-dev/dart_frog.git
 
 | Dosya | Neden |
 |---|---|
-| `.github/cspell.json` | `platform/**` ve `docs/specs/**` yolları yazım denetiminden hariç; `frogkit` kelimesi eklendi. |
+| `.github/cspell.json` | `platform/**` yolu yazım denetiminden hariç (sprint spec'leri `platform/docs/specs/` altında); `frogkit` kelimesi eklendi. |
 | `.github/dependabot.yaml` | `/packages/frogkit_*` pub dizinleri eklendi. |
 
 Yeni bir upstream dosyası değiştirilirse bu listeye eklenmelidir.
