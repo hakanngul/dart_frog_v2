@@ -45,4 +45,6 @@ jobs:
 
       - name: Run upstream tests
         working-directory: packages/${{ matrix.package }}
-        run: dart test -j ${{ matrix.concurrency || 4 }}
+        env:
+          TEST_CONCURRENCY: ${{ matrix.concurrency || 4 }}
+        run: dart test -j "$TEST_CONCURRENCY"
