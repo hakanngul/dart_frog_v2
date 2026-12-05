@@ -18,7 +18,7 @@ DEFAULT_NAMES=(
   frogkit_observability frogkit_health
 )
 
-if [ "$#" -gt 0 ]; then
+if [[ "$#" -gt 0 ]]; then
   names=("$@")
 else
   names=("${DEFAULT_NAMES[@]}")
