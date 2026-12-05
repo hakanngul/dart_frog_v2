@@ -1,0 +1,4 @@
+# Spike: throwaway, no lint bar (overrides the repo root options).
+analyzer:
+  errors:
+    unused_import: warning

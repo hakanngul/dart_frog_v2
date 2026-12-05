@@ -1,0 +1,2 @@
+# Spike lockfile is committed for reproducibility (root .gitignore ignores it).
+!pubspec.lock
