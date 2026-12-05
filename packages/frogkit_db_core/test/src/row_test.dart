@@ -15,6 +15,13 @@ void main() {
       expect(() => row['missing'], throwsArgumentError);
     });
 
+    test('length mismatch throws; duplicate columns: first wins', () {
+      expect(() => Row(['a'], []), throwsArgumentError);
+      final dup = Row(['a', 'a'], [1, 2]);
+      expect(dup['a'], 1);
+      expect(dup.toMap(), {'a': 1});
+    });
+
     test('toMap preserves column order', () {
       expect(row.toMap().keys.toList(), ['id', 'name']);
       expect(row.toMap(), {'id': 1, 'name': 'a'});
