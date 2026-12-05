@@ -41,4 +41,32 @@ instead of assuming behaviour.
 errno or SQLite extended code) and `cause`. Subclasses: `ConnectionException`,
 `QueryException`, `ConstraintViolationException` (`kind`),
 `TransactionException` (`retryable`), `UnsupportedFeatureException`.
-`toString` never includes parameter values.
+`toString` prints type, message and code. Adapters must strip bound
+parameter values from driver messages before building `message`; `cause` may
+contain raw driver text and must not be logged verbatim.
+
+## Usage
+
+```dart
+final caps = db.capabilities;
+await db.transaction((tx) async {
+  await tx.execute(
+    'INSERT INTO items (name) VALUES (@name)',
+    named: {'name': 'a'},
+  );
+  if (caps.savepoints) {
+    await tx.savepoint((sp) => sp.execute('DELETE FROM items'));
+  }
+});
+```
+
+## Adapter authors
+
+`TransactionalConnection` implements `transaction` and `savepoint` over one
+driver session (serialized, with rollback on error). Implement
+`executeOnSession` and `closeSession`; override the SQL hooks if needed.
+A `Transaction` used after its action completes throws `TransactionException`.
+
+## Stability
+
+0.x: breaking changes allowed until M6; SPI changes break all adapters.

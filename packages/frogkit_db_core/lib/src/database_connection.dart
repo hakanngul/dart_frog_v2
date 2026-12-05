@@ -3,6 +3,12 @@ import 'package:frogkit_db_core/src/query_executor.dart';
 
 /// A database connection. It may be backed by a single driver connection or a
 /// driver pool; the adapter decides.
+///
+/// Concurrency: single-session adapters serialize statements and
+/// transactions; pooled adapters may run them concurrently. Inside
+/// [transaction] only the given `tx` runs in the transaction; calling
+/// `execute` on the connection itself is not part of it. `tx` is invalid once
+/// its action completes and then throws `TransactionException`.
 abstract interface class DatabaseConnection implements QueryExecutor {
   /// What this connection's dialect supports.
   DatabaseCapabilities get capabilities;

@@ -21,13 +21,15 @@ class DatabaseException implements Exception {
   /// Creates an exception with a [message] and optional [code] and [cause].
   DatabaseException(this.message, {this.code, this.cause});
 
-  /// Human-readable description. Must not contain SQL parameter values.
+  /// Human-readable description. Adapters must strip bound parameter values
+  /// from driver messages before building it.
   final String message;
 
   /// SQLSTATE, MySQL errno or SQLite extended result code, as a string.
   final String? code;
 
-  /// The underlying driver error, if any.
+  /// The underlying driver error, if any. It may contain raw driver text
+  /// (including parameter values) and must not be logged verbatim.
   final Object? cause;
 
   @override

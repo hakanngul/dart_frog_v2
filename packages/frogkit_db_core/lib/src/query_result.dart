@@ -1,13 +1,18 @@
 /// One result row.
 final class Row {
   /// Creates a row; [values] are in the same order as [columns].
-  Row(this.columns, this.values);
+  ///
+  /// Both lists are copied and unmodifiable. With duplicate column names,
+  /// name lookups resolve to the first; use [valueAt] or column aliases.
+  Row(List<String> columns, List<Object?> values)
+      : assert(columns.length == values.length, 'columns/values length differ'),
+        columns = List.unmodifiable(columns),
+        _values = List.unmodifiable(values);
 
   /// Column names in result order.
   final List<String> columns;
 
-  /// Values in column order.
-  final List<Object?> values;
+  final List<Object?> _values;
 
   /// Value of [column]. Throws [ArgumentError] for an unknown column.
   Object? operator [](String column) {
@@ -15,18 +20,18 @@ final class Row {
     if (index < 0) {
       throw ArgumentError.value(column, 'column', 'unknown column');
     }
-    return values[index];
+    return _values[index];
   }
 
   /// Value at [index].
-  Object? valueAt(int index) => values[index];
+  Object? valueAt(int index) => _values[index];
 
   /// Value of [column] cast to [T] (plain cast, no conversion).
   T get<T>(String column) => this[column] as T;
 
   /// The row as a map, preserving column order.
   Map<String, Object?> toMap() => {
-        for (var i = 0; i < columns.length; i++) columns[i]: values[i],
+        for (var i = 0; i < columns.length; i++) columns[i]: _values[i],
       };
 }
 
