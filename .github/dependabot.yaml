@@ -42,6 +42,7 @@ updates:
       - /packages/dart_frog_test/example
       - /packages/dart_frog_test
       - /packages/dart_frog_web_socket
+      - /packages/frogkit_*
     schedule:
       interval: monthly
     groups:
