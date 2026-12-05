@@ -1,0 +1,16 @@
+name: orm_ormed
+description: DB-001 spike, approach B (ormed). Throwaway.
+publish_to: none
+version: 0.0.0
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  ormed: ^0.4.0
+  ormed_sqlite: ^0.4.1
+  ormed_postgres: ^0.3.1
+  ormed_mysql: ^0.3.1
+
+dev_dependencies:
+  test: ^1.25.0

@@ -12,6 +12,7 @@ Bu dizin, `platform/docs/DECISIONS.md` içindeki başlangıç kararlarını her 
 | ADR-006 | Job delivery at-least-once | Proposed | [ADR-006-jobs-at-least-once.md](ADR-006-jobs-at-least-once.md) |
 | ADR-007 | Namespace ve yayınlama | Proposed | [ADR-007-namespace-publishing.md](ADR-007-namespace-publishing.md) |
 | ADR-008 | Sürümleme ve upstream | Proposed | [ADR-008-versioning-upstream.md](ADR-008-versioning-upstream.md) |
+| ADR-009 | Database driver'ları ve ORM: ince kendi katman | Proposed | [ADR-009-database-drivers-and-orm.md](ADR-009-database-drivers-and-orm.md) |
 
 ## Bölüm formatı
 
