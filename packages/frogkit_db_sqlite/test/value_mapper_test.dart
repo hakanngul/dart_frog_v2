@@ -46,18 +46,25 @@ void main() {
       expect(r.lastInsertId, 7);
     });
 
-    test('affectedRows is 0 and lastInsertId null otherwise', () {
-      for (final (readOnly, changes) in [(true, 3), (false, 0)]) {
-        final r = toQueryResult(
-          rs,
-          readOnly: readOnly,
-          changes: changes,
-          updatedRows: 5,
-          lastInsertRowId: 9,
-        );
-        expect(r.affectedRows, 0);
-        expect(r.lastInsertId, isNull);
-      }
-    });
+    test(
+      'counters are 0 / null when nothing changed or the rowid is unchanged',
+      () {
+        for (final (readOnly, changes, rowId) in [
+          (true, 3, 9),
+          (false, 0, 9),
+          (false, 2, null),
+        ]) {
+          final r = toQueryResult(
+            rs,
+            readOnly: readOnly,
+            changes: changes,
+            updatedRows: 5,
+            lastInsertRowId: rowId,
+          );
+          expect(r.affectedRows, changes == 2 ? 5 : 0);
+          expect(r.lastInsertId, isNull);
+        }
+      },
+    );
   });
 }

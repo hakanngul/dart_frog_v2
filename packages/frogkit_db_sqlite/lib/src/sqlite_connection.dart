@@ -7,9 +7,14 @@ import 'package:sqlite3/sqlite3.dart' as s;
 /// database. Statements and transactions are serialized. Calls are
 /// synchronous FFI and block the isolate while a statement runs.
 final class SqliteConnection extends TransactionalConnection {
-  SqliteConnection._(this._db);
+  SqliteConnection._(this._db)
+    : _totalChanges = _db.prepare('SELECT total_changes()', persistent: true);
 
   final s.Database _db;
+  final s.PreparedStatement _totalChanges;
+
+  // True between a successful BEGIN and its COMMIT or ROLLBACK.
+  bool _inTx = false;
 
   /// Capabilities of the SQLite dialect.
   static const sqliteCapabilities = DatabaseCapabilities(
@@ -46,10 +51,10 @@ final class SqliteConnection extends TransactionalConnection {
       final opened = openDb();
       db = opened;
       opened
+        ..execute('PRAGMA busy_timeout = ${busyTimeout.inMilliseconds}')
         // Reads the file header, so a file that is not a database fails here.
         ..execute('PRAGMA schema_version')
-        ..execute('PRAGMA foreign_keys = ON')
-        ..execute('PRAGMA busy_timeout = ${busyTimeout.inMilliseconds}');
+        ..execute('PRAGMA foreign_keys = ON');
       return SqliteConnection._(opened);
     } on Object catch (e, st) {
       db?.close();
@@ -78,22 +83,23 @@ final class SqliteConnection extends TransactionalConnection {
     List<Object?> positional,
     Map<String, Object?> named,
   ) async {
-    if (_db.autocommit) {
-      // A statement such as INSERT OR ROLLBACK already ended the transaction.
-      // COMMIT would silently do nothing; ROLLBACK has nothing left to undo
-      // (core runs it after the error below).
-      if (sql == commitSql) {
-        throw TransactionException(
-          'transaction rolled back by an earlier error',
-        );
-      }
-      if (sql == rollbackSql) {
+    if (_inTx && _db.autocommit) {
+      // SQLite already rolled the transaction back (INSERT OR ROLLBACK,
+      // RAISE(ROLLBACK), FULL/IOERR/NOMEM). Core's cleanup has nothing left to
+      // undo; anything else would run outside a transaction, so it fails.
+      if (sql == rollbackSql) _inTx = false;
+      if (sql == rollbackSql ||
+          sql.startsWith(_rollbackToPrefix) ||
+          sql.startsWith(_releasePrefix)) {
         return QueryResult(columns: const [], rows: const []);
       }
+      throw TransactionException(
+        'transaction rolled back by an earlier error',
+      );
     }
     s.PreparedStatement? statement;
     try {
-      statement = _db.prepare(sql);
+      statement = _db.prepare(sql, checkNoTail: true);
       final params = named.isNotEmpty
           ? s.StatementParameters.named({
               for (final e in named.entries) '@${e.key}': prepareParam(e.value),
@@ -101,22 +107,26 @@ final class SqliteConnection extends TransactionalConnection {
           : s.StatementParameters([
               for (final v in positional) prepareParam(v),
             ]);
-      final before = _totalChanges();
+      final readOnly = statement.isReadOnly;
+      final changesBefore = readOnly ? 0 : _readTotalChanges();
+      final rowIdBefore = _db.lastInsertRowId;
       final rs = statement.selectWith(params);
-      return toQueryResult(
+      final rowId = _db.lastInsertRowId;
+      final result = toQueryResult(
         rs,
-        readOnly: statement.isReadOnly,
-        changes: _totalChanges() - before,
+        readOnly: readOnly,
+        changes: readOnly ? 0 : _readTotalChanges() - changesBefore,
         updatedRows: _db.updatedRows,
-        lastInsertRowId: _db.lastInsertRowId,
+        lastInsertRowId: rowId == rowIdBefore ? null : rowId,
       );
+      if (sql == beginSql) _inTx = true;
+      if (sql == commitSql || sql == rollbackSql) _inTx = false;
+      return result;
       // ignore: avoid_catching_errors
-    } on ArgumentError catch (_, st) {
-      // The driver's message contains the bound values; do not forward it.
-      Error.throwWithStackTrace(
-        ArgumentError('Parameters do not match the statement'),
-        st,
-      );
+    } on ArgumentError catch (e, st) {
+      // Only `message` is forwarded: the driver's `toString` adds the bound
+      // values.
+      Error.throwWithStackTrace(ArgumentError('${e.message}'), st);
     } on Object catch (e, st) {
       Error.throwWithStackTrace(mapSqliteError(e), st);
     } finally {
@@ -124,9 +134,15 @@ final class SqliteConnection extends TransactionalConnection {
     }
   }
 
-  int _totalChanges() =>
-      _db.select('SELECT total_changes()').first.columnAt(0) as int;
+  int _readTotalChanges() => _totalChanges.select().first.columnAt(0) as int;
 
   @override
-  Future<void> closeSession() async => _db.close();
+  Future<void> closeSession() async {
+    _totalChanges.close();
+    _db.close();
+  }
+
+  String get _rollbackToPrefix => rollbackToSavepointSql('');
+
+  String get _releasePrefix => releaseSavepointSql('');
 }

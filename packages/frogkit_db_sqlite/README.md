@@ -54,9 +54,13 @@ database throws `ConnectionException`.
 - Calls are synchronous FFI and block the isolate while a statement runs.
   There is no background isolate; keep statements short or use your own
   isolate.
-- If a statement such as `INSERT OR ROLLBACK` ends the transaction and the
-  action swallows the error, COMMIT throws
-  `TransactionException('transaction rolled back by an earlier error')`.
+- SQLite can roll a transaction back by itself (`INSERT OR ROLLBACK`,
+  `RAISE(ROLLBACK)`, disk-full or I/O errors). If the action swallows the
+  error, every later statement, COMMIT included, throws a non-retryable
+  `TransactionException('transaction rolled back by an earlier error')`, so no
+  write can slip out of the transaction. Cleanup (ROLLBACK, savepoint rollback
+  and release) is a no-op then, and the connection stays usable.
+- A SQL string with more than one statement is rejected with `ArgumentError`.
 
 Never issue `BEGIN`, `COMMIT` or `ROLLBACK` through `execute` or `tx.execute`;
 use `transaction` and `tx.savepoint`.
@@ -74,8 +78,10 @@ the values).
 
 `affectedRows` is 0 for read-only statements and for statements that changed
 nothing, including DDL. Otherwise it is the number of rows changed.
-`lastInsertId` is the last insert rowid, only when the statement changed rows,
-else `null`.
+`lastInsertId` is the last insert rowid, only when the statement changed rows
+and the rowid differs from before the statement, else `null`. Re-inserting the
+rowid that was just freed (insert, delete, insert again) therefore reports
+`null`; use `RETURNING id` when you need the id in every case.
 
 ## Type mapping
 
@@ -100,7 +106,7 @@ code (for example `DateTime.parse(row['created_at'] as String)`).
 Mapping uses SQLite extended result codes only, never message text. `code` is
 the extended code as a string and `cause` is the driver error.
 
-- 2067 / 1555 unique, 1299 not null, 787 foreign key, 275 check, other
+- 2067 / 1555 / 2579 unique, 1299 not null, 787 foreign key, 275 check, other
   constraint codes (primary 19): `ConstraintViolationException`. The message is
   built from the kind and the code only, so bound values never leak.
 - Primary 5 (BUSY) and 6 (LOCKED): `TransactionException(retryable: true)`.

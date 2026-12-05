@@ -15,6 +15,7 @@ void main() {
     test('maps constraint codes to kinds', () {
       expect(constraint(2067).kind, ConstraintKind.unique);
       expect(constraint(1555).kind, ConstraintKind.unique);
+      expect(constraint(2579).kind, ConstraintKind.unique);
       expect(constraint(1299).kind, ConstraintKind.notNull);
       expect(constraint(787).kind, ConstraintKind.foreignKey);
       expect(constraint(275).kind, ConstraintKind.check);

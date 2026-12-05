@@ -13,18 +13,20 @@ Object? prepareParam(Object? v) => switch (v) {
 ///
 /// Values are what SQLite stores: no type information is available, so
 /// nothing is normalized on read. [changes] is the `total_changes()` delta of
-/// the statement and [updatedRows] / [lastInsertRowId] are the connection's
-/// counters after it ran.
+/// the statement (0 for read-only statements), [updatedRows] is the
+/// connection's counter after it ran and [lastInsertRowId] is the rowid when
+/// this statement changed it, else null.
 ///
 /// `affectedRows` is 0 for read-only statements and for statements that
 /// changed nothing (including DDL, where `updatedRows` is stale);
-/// `lastInsertId` is only set when the statement changed rows.
+/// `lastInsertId` is only set when the statement changed rows and the last
+/// insert rowid.
 QueryResult toQueryResult(
   s.ResultSet rs, {
   required bool readOnly,
   required int changes,
   required int updatedRows,
-  required int lastInsertRowId,
+  required int? lastInsertRowId,
 }) {
   final columns = rs.columnNames;
   final changed = !readOnly && changes > 0;

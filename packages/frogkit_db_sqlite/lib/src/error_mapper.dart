@@ -15,7 +15,7 @@ DatabaseException mapResultCode({
   final code = '$extendedCode';
   final primary = extendedCode & 0xFF;
   final kind = switch (extendedCode) {
-    2067 || 1555 => ConstraintKind.unique,
+    2067 || 1555 || 2579 => ConstraintKind.unique,
     1299 => ConstraintKind.notNull,
     787 => ConstraintKind.foreignKey,
     275 => ConstraintKind.check,

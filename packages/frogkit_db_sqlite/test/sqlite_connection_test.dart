@@ -162,6 +162,77 @@ void main() {
         },
       );
 
+      test('after an auto-rollback nothing autocommits', () async {
+        await db.execute('INSERT INTO t (name) VALUES (?)', positional: ['a']);
+        await expectLater(
+          db.transaction((tx) async {
+            try {
+              await tx.execute(
+                'INSERT OR ROLLBACK INTO t (name) VALUES (?)',
+                positional: ['a'],
+              );
+            } on ConstraintViolationException {
+              // swallowed
+            }
+            await tx.execute(
+              'INSERT INTO t (name) VALUES (?)',
+              positional: ['late'],
+            );
+          }),
+          throwsA(
+            isA<TransactionException>().having(
+              (e) => e.retryable,
+              'retryable',
+              isFalse,
+            ),
+          ),
+        );
+        final names = (await db.execute('SELECT name FROM t')).rows;
+        expect(names.single['name'], 'a');
+        await db.transaction((tx) => tx.execute('SELECT 1'));
+      });
+
+      test(
+        'auto-rollback inside a savepoint keeps the session usable',
+        () async {
+          await db.execute(
+            'INSERT INTO t (name) VALUES (?)',
+            positional: ['a'],
+          );
+          await expectLater(
+            db.transaction(
+              (tx) => tx.savepoint((sp) async {
+                try {
+                  await sp.execute(
+                    'INSERT OR ROLLBACK INTO t (name) VALUES (?)',
+                    positional: ['a'],
+                  );
+                } on ConstraintViolationException {
+                  // swallowed
+                }
+                await sp.execute('SELECT 1');
+              }),
+            ),
+            throwsA(isA<TransactionException>()),
+          );
+          await db.execute(
+            'INSERT INTO t (name) VALUES (?)',
+            positional: ['b'],
+          );
+          expect(
+            (await db.execute('SELECT count(*) AS c FROM t')).rows.single['c'],
+            2,
+          );
+        },
+      );
+
+      test('multi-statement SQL is rejected', () async {
+        await expectLater(
+          db.execute('SELECT 1; SELECT 2'),
+          throwsA(isA<ArgumentError>()),
+        );
+      });
+
       test('errors: constraints without values, query, binding', () async {
         await db.execute(
           'INSERT INTO t (name) VALUES (?)',
