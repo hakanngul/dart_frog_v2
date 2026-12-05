@@ -1,0 +1,80 @@
+import 'dart:io';
+
+import 'package:frogkit_db_core/frogkit_db_core.dart';
+import 'package:postgres/postgres.dart' as pg;
+
+/// Maps a SQLSTATE to a core exception.
+///
+/// [message] is the driver's message. It is only used for classes 42, 08 and
+/// 28; all other messages are built here from the kind, the constraint name
+/// and the code, so bound values (which drivers put in `detail`) never leak.
+/// The raw driver error belongs in [cause].
+DatabaseException mapSqlState({
+  required String code,
+  required String message,
+  String? constraintName,
+  Object? cause,
+}) {
+  final kind = switch (code) {
+    '23505' => ConstraintKind.unique,
+    '23503' => ConstraintKind.foreignKey,
+    '23502' => ConstraintKind.notNull,
+    '23514' => ConstraintKind.check,
+    _ when code.startsWith('23') => ConstraintKind.unknown,
+    _ => null,
+  };
+  if (kind != null) {
+    final label = switch (kind) {
+      ConstraintKind.unique => 'unique',
+      ConstraintKind.foreignKey => 'foreign key',
+      ConstraintKind.notNull => 'not null',
+      ConstraintKind.check => 'check',
+      ConstraintKind.unknown => 'constraint',
+    };
+    final name = constraintName == null ? '' : ': $constraintName';
+    return ConstraintViolationException(
+      '$label violation$name',
+      kind: kind,
+      code: code,
+      cause: cause,
+    );
+  }
+  if (code == '40001' || code == '40P01') {
+    return TransactionException(
+      'Transaction conflict, retry [$code]',
+      retryable: true,
+      code: code,
+      cause: cause,
+    );
+  }
+  if (code.startsWith('08') || code.startsWith('28')) {
+    return ConnectionException(message, code: code, cause: cause);
+  }
+  if (code == '57P01' || code == '57P03') {
+    return ConnectionException(
+      'Server unavailable [$code]',
+      code: code,
+      cause: cause,
+    );
+  }
+  if (code.startsWith('42')) {
+    return QueryException(message, code: code, cause: cause);
+  }
+  return QueryException('Query failed [$code]', code: code, cause: cause);
+}
+
+/// Maps any error thrown by the driver to a core exception.
+DatabaseException mapPgError(Object error) {
+  if (error is pg.ServerException) {
+    return mapSqlState(
+      code: error.code ?? 'XX000',
+      message: error.message,
+      constraintName: error.constraintName,
+      cause: error,
+    );
+  }
+  if (error is SocketException || error is pg.PgException) {
+    return ConnectionException('Connection error', cause: error);
+  }
+  return QueryException('Query failed', cause: error);
+}

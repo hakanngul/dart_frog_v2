@@ -22,3 +22,4 @@ workspace:
   - packages/dart_frog_test
   - packages/dart_frog_web_socket
   - packages/frogkit_db_core
+  - packages/frogkit_db_postgres
