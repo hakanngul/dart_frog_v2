@@ -72,7 +72,7 @@ Values you bind and values you read are `null`, `bool`, `int`, `double`,
 `String`, `Uint8List` and `DateTime`. `DateTime` is always converted to UTC
 (on binding and on reading). Every other driver type passes through unchanged:
 `numeric`, `json`/`jsonb` (returned as the driver decodes them), arrays,
-ranges, intervals and so on. Normalise them in your code if you need to.
+ranges, intervals and so on. Normalize them in your code if you need to.
 
 ## Errors
 
