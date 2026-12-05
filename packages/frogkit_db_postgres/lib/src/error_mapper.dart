@@ -51,7 +51,7 @@ DatabaseException mapSqlState({
   if (code.startsWith('08') || code.startsWith('28')) {
     return ConnectionException(message, code: code, cause: cause);
   }
-  if (code == '57P01' || code == '57P03') {
+  if (code == '57P01' || code == '57P02' || code == '57P03') {
     return ConnectionException(
       'Server unavailable [$code]',
       code: code,

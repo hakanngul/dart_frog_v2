@@ -1,7 +1,7 @@
 import 'package:frogkit_db_core/frogkit_db_core.dart';
 import 'package:postgres/postgres.dart' as pg;
 
-/// Normalises a driver value to a core type: `DateTime` becomes UTC.
+/// Normalizes a driver value to a core type: `DateTime` becomes UTC.
 /// `bool`, `int`, `double`, `String`, `Uint8List` and `null` are already core
 /// types; everything else (`numeric`, `json`, arrays, ranges) passes through.
 Object? normalizeValue(Object? v) {

@@ -1,5 +1,16 @@
 import 'package:postgres/postgres.dart' as pg;
 
+String _decode(String value) {
+  try {
+    return Uri.decodeComponent(value);
+  } on Object {
+    // The driver's message would echo the component, so it is not reused.
+    throw ArgumentError(
+      'Invalid PostgreSQL URL: user or password is not valid percent-encoding',
+    );
+  }
+}
+
 /// Connection configuration parsed from a `postgres://` URL.
 final class PostgresConfig {
   PostgresConfig._({
@@ -61,8 +72,8 @@ final class PostgresConfig {
     final info = uri.userInfo;
     if (info.isNotEmpty) {
       final colon = info.indexOf(':');
-      user = Uri.decodeComponent(colon < 0 ? info : info.substring(0, colon));
-      if (colon >= 0) password = Uri.decodeComponent(info.substring(colon + 1));
+      user = _decode(colon < 0 ? info : info.substring(0, colon));
+      if (colon >= 0) password = _decode(info.substring(colon + 1));
     }
 
     return PostgresConfig._(

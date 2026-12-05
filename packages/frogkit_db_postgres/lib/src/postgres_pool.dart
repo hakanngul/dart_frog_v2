@@ -1,11 +1,13 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:frogkit_db_core/frogkit_db_core.dart';
 import 'package:frogkit_db_postgres/src/error_mapper.dart';
 import 'package:frogkit_db_postgres/src/postgres_config.dart';
 import 'package:frogkit_db_postgres/src/session_executor.dart';
 import 'package:postgres/postgres.dart' as pg;
+
+/// Zone key holding the pools whose transaction action is running.
+final Object _insideKey = Object();
 
 /// A pool of PostgreSQL sessions. `execute` and `transaction` run
 /// concurrently on pooled sessions; a transaction stays on one session.
@@ -17,6 +19,7 @@ final class PostgresPool implements DatabaseConnection {
   PostgresPool._(this._pool);
 
   final pg.Pool<void> _pool;
+  bool _closed = false;
   Future<void>? _closing;
   final Set<Future<void>> _inFlight = {};
 
@@ -47,7 +50,7 @@ final class PostgresPool implements DatabaseConnection {
     try {
       await pool.execute('SELECT 1');
     } on Object catch (e, st) {
-      await pool.close(force: true);
+      await pool.close(force: true).onError<Object>((_, __) {});
       Error.throwWithStackTrace(
         ConnectionException(
           'Could not open pool',
@@ -64,11 +67,11 @@ final class PostgresPool implements DatabaseConnection {
   DatabaseCapabilities get capabilities => postgresCapabilities;
 
   @override
-  bool get isClosed => _closing != null;
+  bool get isClosed => _closed;
 
   /// Runs [operation] and remembers it until it finishes, so `close` can wait.
   Future<T> _track<T>(Future<T> Function() operation) async {
-    if (isClosed) throw ConnectionException('connection is closed');
+    if (_closed) throw ConnectionException('connection is closed');
     final running = operation();
     final done = running.then<void>((_) {}, onError: (Object _) {});
     _inFlight.add(done);
@@ -85,37 +88,75 @@ final class PostgresPool implements DatabaseConnection {
     List<Object?> positional = const [],
     Map<String, Object?> named = const {},
   }) =>
-      _track(() => runStatement(_pool, sql, positional, named));
+      _track(
+        () => _withSession(
+          (connection) => runStatement(connection, sql, positional, named),
+        ),
+      );
 
   @override
-  Future<T> transaction<T>(Future<T> Function(Transaction tx) action) =>
-      _track(() => _transaction(action));
+  Future<T> transaction<T>(Future<T> Function(Transaction tx) action) => _track(
+        () => _withSession((connection) async {
+          final session = _PooledSession(connection);
+          try {
+            return await session.transaction(
+              (tx) => runZoned(
+                () => action(tx),
+                zoneValues: {
+                  _insideKey: {
+                    ...?(Zone.current[_insideKey] as Set<PostgresPool>?),
+                    this,
+                  },
+                },
+              ),
+            );
+          } finally {
+            await session.close();
+          }
+        }),
+      );
 
-  Future<T> _transaction<T>(Future<T> Function(Transaction tx) action) async {
+  /// Runs [body] on a pooled driver connection. Only failures to acquire the
+  /// connection become `ConnectionException`; everything thrown by [body]
+  /// passes through unchanged.
+  Future<T> _withSession<T>(
+    Future<T> Function(pg.Connection connection) body,
+  ) async {
+    var acquired = false;
     try {
-      return await _pool.withConnection((connection) async {
-        final session = _PooledSession(connection);
-        try {
-          return await session.transaction(action);
-        } finally {
-          await session.close();
-        }
+      return await _pool.withConnection((connection) {
+        acquired = true;
+        return body(connection);
       });
     } on Object catch (e, st) {
-      // Errors acquiring a session come from the driver; errors from `action`
-      // are already core exceptions or the caller's own.
-      final isDriverError =
-          e is pg.PgException || e is SocketException || e is TimeoutException;
-      Error.throwWithStackTrace(isDriverError ? mapPgError(e) : e, st);
+      if (acquired) rethrow;
+      Error.throwWithStackTrace(
+        ConnectionException(
+          'Could not acquire a pooled session',
+          code: mapPgError(e).code,
+          cause: e,
+        ),
+        st,
+      );
     }
   }
 
-  /// Waits for in-flight work, then closes all sessions. Idempotent. If it
-  /// fails, it may be retried, but the pool is unusable: further use throws
-  /// `ConnectionException`.
+  /// Waits for in-flight work, then closes all sessions. Idempotent. Throws
+  /// `TransactionException` when called from inside a transaction action of
+  /// this pool (it would wait for itself). If closing fails, the pool stays
+  /// closed (new work throws `ConnectionException`), the error is rethrown
+  /// and `close` may be retried.
   @override
-  Future<void> close() =>
-      _closing ??= _shutdown()..catchError((Object _) => _closing = null);
+  Future<void> close() {
+    final inside = Zone.current[_insideKey] as Set<PostgresPool>?;
+    if (inside != null && inside.contains(this)) {
+      return Future<void>.error(
+        TransactionException('cannot close from inside a transaction'),
+      );
+    }
+    _closed = true;
+    return _closing ??= _shutdown()..catchError((Object _) => _closing = null);
+  }
 
   Future<void> _shutdown() async {
     await Future.wait(_inFlight.toList());

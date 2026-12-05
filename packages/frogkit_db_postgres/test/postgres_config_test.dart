@@ -67,4 +67,17 @@ void main() {
       throwsArgumentError,
     );
   });
+
+  test('malformed percent-encoding does not leak the password', () {
+    expect(
+      () => PostgresConfig.parse('postgres://u:s3cret%ff@h/d'),
+      throwsA(
+        isA<ArgumentError>().having(
+          (e) => e.toString(),
+          'message',
+          allOf(isNot(contains('s3cret')), isNot(contains('%ff'))),
+        ),
+      ),
+    );
+  });
 }
