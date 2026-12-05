@@ -44,7 +44,7 @@ Future<QueryResult> runStatement(
     }
     return toQueryResult(result);
   } on Object catch (e, st) {
-    Error.throwWithStackTrace(mapPgError(e), st);
+    Error.throwWithStackTrace(mapPgError(e, sessionOpen: session.isOpen), st);
   }
 }
 

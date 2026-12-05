@@ -16,8 +16,8 @@ final class PostgresConnection extends PostgresSession {
 
   /// Opens a session from `postgres://user:pass@host:port/db?sslMode=...`.
   ///
-  /// Throws [ArgumentError] for an invalid URL and [ConnectionException] when
-  /// the server cannot be reached or rejects the login.
+  /// Throws [ArgumentError] for an invalid URL and [ConnectionException] for
+  /// every other failure (unreachable server, login, TLS).
   static Future<PostgresConnection> open(
     String url, {
     String applicationName = 'frogkit',
@@ -33,7 +33,14 @@ final class PostgresConnection extends PostgresSession {
       );
       return PostgresConnection._(connection);
     } on Object catch (e, st) {
-      Error.throwWithStackTrace(mapPgError(e), st);
+      Error.throwWithStackTrace(
+        ConnectionException(
+          'Could not open connection',
+          code: mapPgError(e).code,
+          cause: e,
+        ),
+        st,
+      );
     }
   }
 

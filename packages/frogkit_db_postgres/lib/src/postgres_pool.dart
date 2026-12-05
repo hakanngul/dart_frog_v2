@@ -48,7 +48,14 @@ final class PostgresPool implements DatabaseConnection {
       await pool.execute('SELECT 1');
     } on Object catch (e, st) {
       await pool.close(force: true);
-      Error.throwWithStackTrace(mapPgError(e), st);
+      Error.throwWithStackTrace(
+        ConnectionException(
+          'Could not open pool',
+          code: mapPgError(e).code,
+          cause: e,
+        ),
+        st,
+      );
     }
     return PostgresPool._(pool);
   }
@@ -103,7 +110,9 @@ final class PostgresPool implements DatabaseConnection {
     }
   }
 
-  /// Waits for in-flight work, then closes all sessions. Idempotent.
+  /// Waits for in-flight work, then closes all sessions. Idempotent. If it
+  /// fails, it may be retried, but the pool is unusable: further use throws
+  /// `ConnectionException`.
   @override
   Future<void> close() =>
       _closing ??= _shutdown()..catchError((Object _) => _closing = null);

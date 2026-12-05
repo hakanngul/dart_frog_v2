@@ -77,7 +77,7 @@ void main() {
     const socket = SocketException('refused');
     expect(mapPgError(socket), isA<ConnectionException>());
     expect(
-      mapPgError(pg.PgException('Connection is closed.')),
+      mapPgError(pg.PgException('not open'), sessionOpen: false),
       isA<ConnectionException>(),
     );
     expect(

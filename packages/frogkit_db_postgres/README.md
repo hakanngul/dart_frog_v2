@@ -50,7 +50,8 @@ await db.close();
   concurrently on pooled sessions; a transaction stays on one session.
   `open` checks that the server is reachable.
 - `close()` is idempotent, waits for work in flight, then closes all sessions.
-  Later calls throw `ConnectionException`.
+  Later calls throw `ConnectionException`. If `close()` fails it may be retried,
+  but the pool is unusable: further use throws `ConnectionException`.
 - Using the pool instead of the `tx` inside a transaction of a pool with
   `maxConnections: 1` waits for the driver's connect timeout and then throws
   `ConnectionException`; always use the `tx` inside the action.

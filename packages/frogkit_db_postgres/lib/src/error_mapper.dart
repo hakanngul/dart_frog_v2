@@ -64,10 +64,11 @@ DatabaseException mapSqlState({
   return QueryException('Query failed [$code]', code: code, cause: cause);
 }
 
-final _closedPattern = RegExp('closed|not open', caseSensitive: false);
-
 /// Maps any error thrown by the driver to a core exception.
-DatabaseException mapPgError(Object error) {
+///
+/// [sessionOpen] is false when the driver session is no longer open: any
+/// driver error then means the connection is gone.
+DatabaseException mapPgError(Object error, {bool sessionOpen = true}) {
   if (error is pg.ServerException) {
     return mapSqlState(
       code: error.code ?? 'XX000',
@@ -82,9 +83,9 @@ DatabaseException mapPgError(Object error) {
   if (error is SocketException ||
       error is TimeoutException ||
       (error is pg.PgException &&
-          (error.severity == pg.Severity.fatal ||
-              error.severity == pg.Severity.panic ||
-              _closedPattern.hasMatch(error.message)))) {
+          (!sessionOpen ||
+              error.severity == pg.Severity.fatal ||
+              error.severity == pg.Severity.panic))) {
     return ConnectionException('Connection error', cause: error);
   }
   return QueryException('Query failed', cause: error);

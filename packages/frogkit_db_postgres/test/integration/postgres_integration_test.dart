@@ -325,6 +325,11 @@ void main() {
           ),
         );
         await expectLater(open('mysql://x/y'), throwsArgumentError);
+        // The test server has no TLS, so the default sslMode=require fails.
+        await expectLater(
+          open(testUrl!.replaceAll('sslMode=disable', 'sslMode=require')),
+          throwsA(isA<ConnectionException>()),
+        );
       }
     });
 
