@@ -66,6 +66,17 @@ await db.transaction((tx) async {
 driver session (serialized, with rollback on error). Implement
 `executeOnSession` and `closeSession`; override the SQL hooks if needed.
 A `Transaction` used after its action completes throws `TransactionException`.
+Inside a savepoint action use the savepoint's own `tx`; calling the enclosing
+`tx` there throws `TransactionException` instead of hanging. Commit waits for
+queued statements on the `tx`; a failed rollback leaves the transaction open,
+so discard the session.
+Statements on a `tx` are queued, so `Future.wait` on one `tx` never overlaps.
+Calling a connection that an enclosing transaction holds (including through
+another connection's transaction) throws `TransactionException` instead of
+deadlocking; use the `tx`. BEGIN/COMMIT failures surface as
+`TransactionException`. If a rollback fails, the session is marked broken and
+later calls throw `ConnectionException` (reopen it). `close` is marked done
+only after `closeSession` succeeds, so a failed close can be retried.
 
 ## Stability
 

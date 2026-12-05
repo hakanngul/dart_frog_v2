@@ -2,12 +2,16 @@
 final class Row {
   /// Creates a row; [values] are in the same order as [columns].
   ///
-  /// Both lists are copied and unmodifiable. With duplicate column names,
-  /// name lookups resolve to the first; use [valueAt] or column aliases.
+  /// Both lists are copied and unmodifiable. Throws [ArgumentError] when their
+  /// lengths differ. With duplicate column names, name lookups and [toMap]
+  /// resolve to the first; use [valueAt] or column aliases.
   Row(List<String> columns, List<Object?> values)
-      : assert(columns.length == values.length, 'columns/values length differ'),
-        columns = List.unmodifiable(columns),
-        _values = List.unmodifiable(values);
+      : columns = List.unmodifiable(columns),
+        _values = List.unmodifiable(values) {
+    if (columns.length != values.length) {
+      throw ArgumentError('columns and values must have the same length');
+    }
+  }
 
   /// Column names in result order.
   final List<String> columns;
@@ -29,10 +33,15 @@ final class Row {
   /// Value of [column] cast to [T] (plain cast, no conversion).
   T get<T>(String column) => this[column] as T;
 
-  /// The row as a map, preserving column order.
-  Map<String, Object?> toMap() => {
-        for (var i = 0; i < columns.length; i++) columns[i]: _values[i],
-      };
+  /// The row as a map, preserving column order. For duplicate column names the
+  /// first value wins, as with `row[name]`.
+  Map<String, Object?> toMap() {
+    final map = <String, Object?>{};
+    for (var i = 0; i < columns.length; i++) {
+      map.putIfAbsent(columns[i], () => _values[i]);
+    }
+    return map;
+  }
 }
 
 /// Result of a statement.
