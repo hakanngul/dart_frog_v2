@@ -65,12 +65,17 @@ jobs:
     uses: VeryGoodOpenSource/very_good_workflows/.github/workflows/dart_package.yml@v2 # reusable workflow: SHA pin made the workflow fail to start (2026-12-05)
     with:
       working_directory: ${{ matrix.package }}
-      # frogkit_db_postgres: most of lib/ (connection/pool glue) needs a real server;
-      # unit-only coverage is ~40%. 100% of lib/ is enforced by the postgres_integration
-      # job below, so this job uses a nominal threshold of 1 for this package (0 would
-      # be falsy in the expression and fall back to 100). The coverage-exclude input of
-      # the reusable workflow could not be confirmed, hence the min_coverage fallback.
-      min_coverage: ${{ matrix.package == 'packages/frogkit_db_postgres' && 1 || 100 }}
+      # Glue files (connection/pool/session code) need a real server; they are covered
+      # at 100% by the postgres_integration / mysql_integration jobs below, so the unit
+      # job excludes them (space-separated globs, as in the local dart_package action).
+      coverage_excludes: >-
+        ${{ matrix.package == 'packages/frogkit_db_postgres' && '**/postgres_connection.dart **/postgres_pool.dart **/session_executor.dart'
+        || matrix.package == 'packages/frogkit_db_mysql' && '**/mysql_connection.dart **/mysql_pool.dart **/session_executor.dart'
+        || '' }}
+      # frogkit_db_postgres: the ServerException branch of error_mapper.dart has no
+      # public constructor to unit-test; unit-only coverage of the non-glue files is
+      # ~95.5%, and postgres_integration enforces 100% of lib/.
+      min_coverage: ${{ matrix.package == 'packages/frogkit_db_postgres' && 95 || 100 }}
 
   postgres_integration:
     needs: discover
@@ -125,3 +130,79 @@ jobs:
               printf "Line coverage: %d/%d\n", hit, total
               if (hit != total) { print "::error::lib/ line coverage must be 100%."; exit 1 }
             }' coverage/lcov.info
+      - name: Conformance tests
+        working-directory: packages/frogkit_db_conformance
+        run: dart test
+
+  mysql_integration:
+    needs: discover
+    if: ${{ contains(fromJson(needs.discover.outputs.packages), 'packages/frogkit_db_mysql') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: mysql
+            image: mysql:8.4
+            health: mysqladmin ping -h 127.0.0.1 --silent
+          - name: mariadb
+            image: mariadb:11.8
+            health: healthcheck.sh --connect --innodb_initialized
+    env:
+      # Throwaway service-container passwords, derived per run (not stored secrets).
+      # Both legs use sslMode=require (both images create certificates on first start);
+      # if one image turns out to have no TLS, switch that leg to sslMode=disable and
+      # document it here and in the README.
+      FROGKIT_TEST_MYSQL_URL: mysql://frogkit:ci-user-${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:3306/frogkit_test?sslMode=require
+      FROGKIT_REQUIRE_MYSQL: "true"
+      FROGKIT_TEST_MYSQL_DIALECT: ${{ matrix.name }}
+    services:
+      db:
+        image: ${{ matrix.image }}
+        env:
+          MYSQL_DATABASE: frogkit_test
+          MYSQL_USER: frogkit
+          MYSQL_PASSWORD: ci-user-${{ github.run_id }}-${{ github.run_attempt }}
+          MYSQL_ROOT_PASSWORD: ci-root-${{ github.run_id }}-${{ github.run_attempt }}
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "${{ matrix.health }}"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1
+
+      - name: Install dependencies
+        run: dart pub get
+
+      - name: Test with coverage (unit + integration)
+        working-directory: packages/frogkit_db_mysql
+        run: dart test --coverage=coverage
+
+      - name: Enforce 100% line coverage of lib/
+        working-directory: packages/frogkit_db_mysql
+        run: |
+          dart pub global activate coverage 1.16.2
+          dart pub global run coverage:format_coverage \
+            --lcov --in=coverage --out=coverage/lcov.info \
+            --report-on=lib --packages=../../.dart_tool/package_config.json
+          awk -F: '
+            /^LF:/ { total += $2 }
+            /^LH:/ { hit += $2 }
+            END {
+              if (total == 0) { print "::error::No coverage data found."; exit 1 }
+              printf "Line coverage: %d/%d\n", hit, total
+              if (hit != total) { print "::error::lib/ line coverage must be 100%."; exit 1 }
+            }' coverage/lcov.info
+
+      - name: Conformance tests
+        working-directory: packages/frogkit_db_conformance
+        run: dart test

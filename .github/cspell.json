@@ -27,7 +27,11 @@
     "frogkit",
     "savepoint",
     "savepoints",
-    "SQLSTATE"
+    "SQLSTATE",
+    "MariaDB",
+    "errno",
+    "mysqladmin",
+    "innodb"
   ],
   "globRoot": "${cwd}",
   "ignorePaths": ["platform/**", "docs/specs/**"],
