@@ -65,3 +65,61 @@ jobs:
     uses: VeryGoodOpenSource/very_good_workflows/.github/workflows/dart_package.yml@v2 # reusable workflow: SHA pin made the workflow fail to start (2026-12-05)
     with:
       working_directory: ${{ matrix.package }}
+      # frogkit_db_postgres: most of lib/ (connection/pool glue) needs a real server;
+      # unit-only coverage is ~40%. 100% of lib/ is enforced by the postgres_integration
+      # job below, so this job uses a nominal threshold of 1 for this package (0 would
+      # be falsy in the expression and fall back to 100). The coverage-exclude input of
+      # the reusable workflow could not be confirmed, hence the min_coverage fallback.
+      min_coverage: ${{ matrix.package == 'packages/frogkit_db_postgres' && 1 || 100 }}
+
+  postgres_integration:
+    needs: discover
+    if: ${{ contains(fromJson(needs.discover.outputs.packages), 'packages/frogkit_db_postgres') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      FROGKIT_TEST_POSTGRES_URL: postgres://frogkit:frogkit@localhost:5432/frogkit_test?sslMode=disable
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: frogkit
+          POSTGRES_PASSWORD: frogkit
+          POSTGRES_DB: frogkit_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U frogkit -d frogkit_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1
+
+      - name: Install dependencies
+        run: dart pub get
+
+      - name: Test with coverage (unit + integration)
+        working-directory: packages/frogkit_db_postgres
+        run: dart test --coverage=coverage
+
+      - name: Enforce 100% line coverage of lib/
+        working-directory: packages/frogkit_db_postgres
+        run: |
+          dart pub global activate coverage 1.16.2
+          dart pub global run coverage:format_coverage \
+            --lcov --in=coverage --out=coverage/lcov.info \
+            --report-on=lib --packages=../../.dart_tool/package_config.json
+          awk -F: '
+            /^LF:/ { total += $2 }
+            /^LH:/ { hit += $2 }
+            END {
+              if (total == 0) { print "::error::No coverage data found."; exit 1 }
+              printf "Line coverage: %d/%d\n", hit, total
+              if (hit != total) { print "::error::lib/ line coverage must be 100%."; exit 1 }
+            }' coverage/lcov.info
