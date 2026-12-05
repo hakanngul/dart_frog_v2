@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:frogkit_db_core/frogkit_db_core.dart';
@@ -75,7 +76,18 @@ void main() {
   test('mapPgError non-server errors', () {
     const socket = SocketException('refused');
     expect(mapPgError(socket), isA<ConnectionException>());
-    expect(mapPgError(pg.PgException('closed')), isA<ConnectionException>());
+    expect(
+      mapPgError(pg.PgException('Connection is closed.')),
+      isA<ConnectionException>(),
+    );
+    expect(
+      mapPgError(pg.PgException('x', severity: pg.Severity.fatal)),
+      isA<ConnectionException>(),
+    );
+    expect(mapPgError(TimeoutException('pool')), isA<ConnectionException>());
+    final infer = mapPgError(pg.PgException('Could not infer type of value'));
+    expect(infer, isA<QueryException>());
+    expect(infer.cause, isA<pg.PgException>());
     final other = mapPgError(StateError('x'));
     expect(other, isA<QueryException>());
     expect(other.cause, isA<StateError>());

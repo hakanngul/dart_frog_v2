@@ -111,7 +111,7 @@ jobs:
       - name: Enforce 100% line coverage of lib/
         working-directory: packages/frogkit_db_postgres
         run: |
-          dart pub global activate coverage
+          dart pub global activate coverage 1.16.2
           dart pub global run coverage:format_coverage \
             --lcov --in=coverage --out=coverage/lcov.info \
             --report-on=lib --packages=../../.dart_tool/package_config.json

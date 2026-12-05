@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:frogkit_db_core/frogkit_db_core.dart';
@@ -63,6 +64,8 @@ DatabaseException mapSqlState({
   return QueryException('Query failed [$code]', code: code, cause: cause);
 }
 
+final _closedPattern = RegExp('closed|not open', caseSensitive: false);
+
 /// Maps any error thrown by the driver to a core exception.
 DatabaseException mapPgError(Object error) {
   if (error is pg.ServerException) {
@@ -73,7 +76,15 @@ DatabaseException mapPgError(Object error) {
       cause: error,
     );
   }
-  if (error is SocketException || error is pg.PgException) {
+  // Pool acquire timeouts, socket errors and fatal or closed-connection driver
+  // errors are connection problems; other driver errors (for example "Could
+  // not infer type of value") are query errors.
+  if (error is SocketException ||
+      error is TimeoutException ||
+      (error is pg.PgException &&
+          (error.severity == pg.Severity.fatal ||
+              error.severity == pg.Severity.panic ||
+              _closedPattern.hasMatch(error.message)))) {
     return ConnectionException('Connection error', cause: error);
   }
   return QueryException('Query failed', cause: error);

@@ -34,8 +34,9 @@ await db.close();
 `postgres://user:pass@host:port/db?sslMode=disable|require|verifyFull`
 
 - User and password are percent-decoded. The port defaults to 5432.
-- **`sslMode` defaults to `require`** (TLS on). Local or CI servers without TLS
-  need `?sslMode=disable`.
+- **`sslMode` defaults to `require`** (TLS on). `require` encrypts but does not
+  verify the server certificate; use `verifyFull` in production. Local or CI
+  servers without TLS need `?sslMode=disable`.
 - The session time zone is forced to UTC. `application_name` defaults to
   `frogkit` (the `applicationName` argument of `open` changes it).
 - An invalid URL throws `ArgumentError` (the message never contains the
@@ -50,8 +51,12 @@ await db.close();
   `open` checks that the server is reachable.
 - `close()` is idempotent, waits for work in flight, then closes all sessions.
   Later calls throw `ConnectionException`.
-- A pool with `maxConnections: 1` deadlocks if code inside a transaction uses
-  the pool instead of the `tx`.
+- Using the pool instead of the `tx` inside a transaction of a pool with
+  `maxConnections: 1` waits for the driver's connect timeout and then throws
+  `ConnectionException`; always use the `tx` inside the action.
+- `PostgresPool.transaction` runs on one pooled session. If the action swallows
+  a database error, COMMIT would silently roll back in PostgreSQL; the adapter
+  detects this and throws a non-retryable `TransactionException`.
 
 ## Capabilities
 
@@ -70,8 +75,12 @@ ranges, intervals and so on. Normalise them in your code if you need to.
 
 ## Errors
 
-SQLSTATE decides the exception; `code` is always the SQLSTATE and `cause` the
-driver error (it may contain raw driver text, do not log it).
+SQLSTATE decides the exception. `code` is the SQLSTATE for server errors and
+`null` for socket and driver errors; `cause` is the driver error (it may
+contain raw driver text, do not log it). A pool acquire timeout, socket errors
+and fatal or closed-connection driver errors are `ConnectionException`; other
+driver errors (for example "Could not infer type of value") are
+`QueryException`.
 
 | SQLSTATE | Exception |
 |---|---|
@@ -82,7 +91,8 @@ driver error (it may contain raw driver text, do not log it).
 
 Error-message policy: `message` never contains bound values. Constraint
 violations report the kind and constraint name only; syntax-class (42) and
-connection/login-class (08, 28) errors use the driver message; every other
+connection/login-class (08, 28) errors use the driver message (it may contain
+user or host names); every other
 class gets a generic text plus the code. The driver's `detail` is never used.
 
 ## Running the integration tests locally

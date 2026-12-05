@@ -6,10 +6,13 @@ import 'package:postgres/postgres.dart' as pg;
 
 /// A single PostgreSQL session. Statements and transactions are serialized;
 /// use `PostgresPool` for concurrency.
-final class PostgresConnection extends TransactionalConnection {
+final class PostgresConnection extends PostgresSession {
   PostgresConnection._(this._connection);
 
   final pg.Connection _connection;
+
+  @override
+  pg.Connection get driver => _connection;
 
   /// Opens a session from `postgres://user:pass@host:port/db?sslMode=...`.
   ///
@@ -33,17 +36,6 @@ final class PostgresConnection extends TransactionalConnection {
       Error.throwWithStackTrace(mapPgError(e), st);
     }
   }
-
-  @override
-  DatabaseCapabilities get capabilities => postgresCapabilities;
-
-  @override
-  Future<QueryResult> executeOnSession(
-    String sql,
-    List<Object?> positional,
-    Map<String, Object?> named,
-  ) =>
-      runStatement(_connection, sql, positional, named);
 
   @override
   Future<void> closeSession() => _connection.close();

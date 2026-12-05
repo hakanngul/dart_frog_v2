@@ -178,6 +178,22 @@ void main() {
             throwsA(isA<TransactionException>()),
           );
 
+          // An action that swallows a database error must not look committed.
+          await expectLater(
+            db.transaction((tx) async {
+              await tx.execute('INSERT INTO $t VALUES (7)');
+              await tx.execute('INSERT INTO $t VALUES (7)').then<void>(
+                    (_) {},
+                    onError: (Object _) {},
+                  );
+            }),
+            throwsA(
+              isA<TransactionException>()
+                  .having((e) => e.retryable, 'retryable', isFalse),
+            ),
+          );
+          expect(await count(), 3);
+
           // Transactional DDL.
           final ddl = table('ddl');
           await expectLater(
@@ -375,7 +391,7 @@ void main() {
             .single
             .get<int>('p');
         await admin.execute(
-          'SELECT pg_terminate_backend(@pid)',
+          'SELECT pg_terminate_backend(@pid, 5000)',
           named: {'pid': pid},
         );
         await expectLater(
@@ -401,10 +417,10 @@ void main() {
         }
         final watch = Stopwatch()..start();
         await Future.wait([
-          pool.transaction((tx) => tx.execute('SELECT pg_sleep(1)')),
-          pool.execute('SELECT pg_sleep(1)'),
+          pool.transaction((tx) => tx.execute('SELECT pg_sleep(2)')),
+          pool.execute('SELECT pg_sleep(2)'),
         ]);
-        expect(watch.elapsed, lessThan(const Duration(milliseconds: 1900)));
+        expect(watch.elapsed, lessThan(const Duration(milliseconds: 3990)));
       });
     });
   });

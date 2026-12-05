@@ -47,3 +47,30 @@ Future<QueryResult> runStatement(
     Error.throwWithStackTrace(mapPgError(e), st);
   }
 }
+
+/// Shared base of the single connection and a pooled session: one driver
+/// connection with transaction orchestration from core.
+abstract class PostgresSession extends TransactionalConnection {
+  /// The driver connection this session runs on.
+  pg.Connection get driver;
+
+  @override
+  DatabaseCapabilities get capabilities => postgresCapabilities;
+
+  @override
+  Future<QueryResult> executeOnSession(
+    String sql,
+    List<Object?> positional,
+    Map<String, Object?> named,
+  ) {
+    // PostgreSQL turns COMMIT into a silent rollback after an earlier error.
+    // Core rolls back when this throws.
+    if (sql == commitSql &&
+        driver.transactionStatus == pg.TransactionStatus.error) {
+      throw TransactionException(
+        'transaction aborted by an earlier error; rolled back',
+      );
+    }
+    return runStatement(driver, sql, positional, named);
+  }
+}
