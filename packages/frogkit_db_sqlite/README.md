@@ -80,8 +80,8 @@ the values).
 nothing, including DDL. Otherwise it is the number of rows changed.
 `lastInsertId` is the last insert rowid, only when the statement changed rows
 and the rowid differs from before the statement, else `null`. Re-inserting the
-rowid that was just freed (insert, delete, insert again) therefore reports
-`null`; use `RETURNING id` when you need the id in every case.
+rowid that was just freed (insert, delete, insert again) or `INSERT OR REPLACE`
+with an existing explicit rowid therefore reports `null`; use `RETURNING id` when you need the id in every case.
 
 ## Type mapping
 

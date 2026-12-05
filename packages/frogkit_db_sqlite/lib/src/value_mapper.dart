@@ -20,7 +20,7 @@ Object? prepareParam(Object? v) => switch (v) {
 /// `affectedRows` is 0 for read-only statements and for statements that
 /// changed nothing (including DDL, where `updatedRows` is stale);
 /// `lastInsertId` is only set when the statement changed rows and the last
-/// insert rowid.
+/// insert rowid differs from its value before the statement.
 QueryResult toQueryResult(
   s.ResultSet rs, {
   required bool readOnly,
