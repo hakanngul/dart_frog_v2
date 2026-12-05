@@ -24,7 +24,10 @@
     "sigint",
     "devserver",
     "nixpacks",
-    "frogkit"
+    "frogkit",
+    "savepoint",
+    "savepoints",
+    "SQLSTATE"
   ],
   "globRoot": "${cwd}",
   "ignorePaths": ["platform/**", "docs/specs/**"],
