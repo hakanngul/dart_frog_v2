@@ -81,6 +81,7 @@ jobs:
     env:
       # Throwaway service-container password, derived per run (not a stored secret).
       FROGKIT_TEST_POSTGRES_URL: postgres://frogkit:ci-${{ github.run_id }}-${{ github.run_attempt }}@localhost:5432/frogkit_test?sslMode=disable
+      FROGKIT_REQUIRE_POSTGRES: "true"
     services:
       postgres:
         image: postgres:17-alpine

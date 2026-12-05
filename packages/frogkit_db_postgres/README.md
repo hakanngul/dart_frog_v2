@@ -99,7 +99,7 @@ class gets a generic text plus the code. The driver's `detail` is never used.
 ## Running the integration tests locally
 
 Integration tests skip when `FROGKIT_TEST_POSTGRES_URL` is unset (and fail
-when `CI=true` and it is unset).
+when `FROGKIT_REQUIRE_POSTGRES=true` and it is unset; CI sets that flag).
 
 ```sh
 docker run -d --name frogkit-pg -p 55432:5432 \

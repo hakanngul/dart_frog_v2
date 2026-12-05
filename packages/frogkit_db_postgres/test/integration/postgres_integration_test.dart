@@ -9,12 +9,12 @@ import 'package:test/test.dart';
 import 'support.dart';
 
 void main() {
-  test('CI provides FROGKIT_TEST_POSTGRES_URL', () {
-    if (Platform.environment['CI'] == 'true') {
+  test('FROGKIT_TEST_POSTGRES_URL is set when required', () {
+    if (Platform.environment['FROGKIT_REQUIRE_POSTGRES'] == 'true') {
       expect(
         testUrl,
         isNotNull,
-        reason: 'integration tests must not be skipped in CI',
+        reason: 'must not be skipped when FROGKIT_REQUIRE_POSTGRES=true',
       );
     }
   });
