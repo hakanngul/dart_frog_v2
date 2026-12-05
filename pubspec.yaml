@@ -21,5 +21,8 @@ workspace:
   - packages/dart_frog_lint
   - packages/dart_frog_test
   - packages/dart_frog_web_socket
+  - packages/frogkit_db_conformance
   - packages/frogkit_db_core
+  - packages/frogkit_db_mysql
   - packages/frogkit_db_postgres
+  - packages/frogkit_db_sqlite
