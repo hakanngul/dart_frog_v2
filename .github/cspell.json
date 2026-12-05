@@ -41,6 +41,6 @@
     "MEDIUMTEXT"
   ],
   "globRoot": "${cwd}",
-  "ignorePaths": ["platform/**", "docs/specs/**"],
+  "ignorePaths": ["platform/**"],
   "ignoreWords": ["cleverapps", "WORKDIR"]
 }

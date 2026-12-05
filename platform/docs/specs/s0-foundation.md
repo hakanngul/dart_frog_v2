@@ -29,7 +29,7 @@ Scope: split `platform/docs/DECISIONS.md` into one file per ADR, ready for the o
 3. Dependency check: (a) Dependabot covers `packages/frogkit_*`; (b) a guard step fails if any upstream `packages/dart_frog*/pubspec.yaml` depends on a `frogkit_*` package (ADR-001/008 dependency direction).
 4. With zero `frogkit_*` packages the workflow succeeds and the per-package job is skipped (no failure on empty matrix).
 5. No upstream package workflow (`dart_frog*.yaml`, `publish_*.yaml`, `main.yaml`) is rewritten.
-6. Spell check in `main.yaml` does not fail on Turkish `platform/**` docs or on `docs/specs/**`.
+6. Spell check in `main.yaml` does not fail on Turkish `platform/**` docs.
 7. All new/changed workflow files pass `actionlint` (or, if unavailable, a YAML parse); the verifier reports which.
 
 ### FND-004 — Upstream sync & compatibility
@@ -76,13 +76,13 @@ Context = existing "Gerekçe" plus related lines from ARCHITECTURE/DEPENDENCIES 
   - Job `build`: `needs: discover`, `if` the array is non-empty, matrix over it, `uses: VeryGoodOpenSource/very_good_workflows/.github/workflows/dart_package.yml@v2` with `working_directory` — identical pattern to `dart_frog_auth.yaml`. Default coverage threshold (see Open questions).
 - `.github/workflows/license_check.yaml`: unchanged unless the developer finds the root run does not include workspace members (then the license job goes into `frogkit_packages.yaml` per package, not into the upstream file).
 - `.github/dependabot.yaml`: add `/packages/frogkit_*` to the pub `directories` list (glob supported by Dependabot).
-- `.github/cspell.json`: add `ignorePaths` for `platform/**` and `docs/specs/**`; add `frogkit` to `words`.
+- `.github/cspell.json`: add `ignorePaths` for `platform/**`; add `frogkit` to `words`.
 
 ### FND-004 — Upstream sync
 - `platform/docs/UPSTREAM_SYNC.md`:
   - Cadence: at each sprint start, plus on upstream releases.
   - Procedure: add `upstream` remote once → `git fetch upstream` → branch `sync/upstream-YYYYMMDD` from `main` → `git merge upstream/main` (merge, never rebase/force-push `main`) → resolve conflicts → run checks incl. compatibility workflow → PR to `main` with a merge commit.
-  - Branch policy: per Open question 1; feature work on `feat/*` or `sef/*` branches via PR; sync branches `sync/upstream-*`.
+  - Branch policy: per Open question 1; feature work on `feat/*` branches via PR; sync branches `sync/upstream-*`.
   - Conflict policy: on upstream paths upstream wins unless the change is in the fork-modified list; any core (`packages/dart_frog*`) change needs an ADR reference and tests (ADR-008); `platform/` and `packages/frogkit_*` are fork-only.
   - Manual drift check: `git diff --stat upstream/main -- packages/dart_frog* .github` before each sync.
 - New `.github/workflows/upstream_compat.yaml`: triggers as in FND-004 AC 2; one job with matrix over `dart_frog`, `dart_frog_auth`, `dart_frog_gen`, `dart_frog_lint`, `dart_frog_test`, `dart_frog_web_socket`, `dart_frog_cli` (excluding its `e2e`): `dart-lang/setup-dart`, `dart pub get` at root, `dart test` in the package. `fail-fast: false`.

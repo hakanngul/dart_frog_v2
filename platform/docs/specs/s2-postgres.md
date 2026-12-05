@@ -64,7 +64,7 @@ Local run: `FROGKIT_TEST_POSTGRES_URL=postgres://spike:spike@localhost:55432/spi
 - `permissions` stay `contents: read`.
 
 ### Order and parallelism
-Precondition: the core-hardening change is on `development` and merged into `sef/s2-postgres`.
+Precondition: the core-hardening change is on `development` and merged into the S2 branch.
 Wave 1 (parallel, disjoint files):
 - Dev B: scaffold + pure files + unit tests (`packages/frogkit_db_postgres/{pubspec.yaml,analysis_options.yaml,LICENSE,CHANGELOG.md,lib/frogkit_db_postgres.dart,lib/src/postgres_config.dart,lib/src/error_mapper.dart,lib/src/value_mapper.dart,test/*_test.dart}`, root `/pubspec.yaml`). The barrel exports only the pure-API items; Dev C adds the glue exports.
 - Dev D: CI (`.github/workflows/frogkit_packages.yaml`).
@@ -83,4 +83,4 @@ Pub.dev name check for `frogkit_db_postgres` via `platform/tool/check_pub_names.
 
 ## Şef decisions (2026-12-05)
 - OQ1–OQ5: recommended defaults accepted (sslMode=require default; numeric/json passed through and documented; graceful pool close; exclude glue in matrix job + 100% gate in integration job; setup-dart pinned by SHA, no container job).
-- Precondition: merge `sef/core-hardening` (via `development`) into `sef/s2-postgres` before Wave 2.
+- Precondition: merge the core-hardening branch (via `development`) into the S2 branch before Wave 2.

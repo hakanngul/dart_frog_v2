@@ -1,6 +1,6 @@
 # S3 - DB-004 MySQL/MariaDB adapter, DB-005 SQLite adapter, DB-009 conformance suite
 
-Refs: ADR-002, ADR-009 (raw SPI; drivers `mysql_dart` 4.0.1, fallback `mysql_client_plus`; `sqlite3` 3.9.2), DB-001 spike results, DoD (general + Database), `docs/specs/archive/s2-postgres.md` and `.claude/reviews/s2-postgres.md` (lessons below are binding).
+Refs: ADR-002, ADR-009 (raw SPI; drivers `mysql_dart` 4.0.1, fallback `mysql_client_plus`; `sqlite3` 3.9.2), DB-001 spike results, DoD (general + Database), `platform/docs/specs/s2-postgres.md` and the S2 review notes in `platform/PROJECT_MEMORY.md` (lessons below are binding).
 
 ## Requirements
 
