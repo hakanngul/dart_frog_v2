@@ -20,7 +20,7 @@ Upstream senkronizasyonu düzenli yapılır; fork özellikleri ayrı paketlerde 
 
 ## Open questions
 
-- Dal modeli: `main` upstream + fork işini birlikte mi taşır, yoksa saf upstream aynası mı? (Sahip kararı.)
+- Dal modeli: sahibi tarafından karara bağlandı; bkz. [UPSTREAM_SYNC.md](../UPSTREAM_SYNC.md) içindeki dal politikası.
 - Sync sıklığı: her sprint başı ve upstream release'lerinde yeterli mi?
 
 ## Review record

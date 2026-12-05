@@ -46,3 +46,4 @@
 5. `pubspec.yaml` sürümünü `0.1.0-dev.1` yap.
 6. CI otomatik kapsar (FND-003 workflow'u `packages/frogkit_*` dizinlerini keşfeder); ek workflow gerekmez.
 7. Upstream `dart_frog*` paketlerinin hiçbiri `frogkit_*` paketine bağımlı olmamalıdır (bağımlılık yönü, ADR-001/ADR-008).
+8. CI kapsam (coverage) eşiği varsayılan olarak %100'dür (very_good_workflows varsayılanı); bir paket eşiği yalnızca workflow'unda/PR'ında gerekçesini belirterek düşürebilir.

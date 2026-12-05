@@ -1,6 +1,6 @@
 # Upstream Senkronizasyonu
 
-Bu fork, `dart-frog-dev/dart_frog` projesini temel alir (ADR-008). Bu belge upstream degisikliklerinin nasil alinacagini ve fork'a ozgu kurallari tanimlar.
+Bu fork, `dart-frog-dev/dart_frog` projesini temel alır (ADR-008). Bu belge upstream değişikliklerinin nasıl alınacağını ve fork'a özgü kuralları tanımlar.
 
 ## Upstream remote
 
@@ -8,50 +8,51 @@ Bu fork, `dart-frog-dev/dart_frog` projesini temel alir (ADR-008). Bu belge upst
 https://github.com/dart-frog-dev/dart_frog.git
 ```
 
-## Siklik
+## Sıklık
 
-- Her sprint basinda.
-- Upstream yeni bir surum yayinladiginda.
+- Her sprint başında.
+- Upstream yeni bir sürüm yayınladığında.
 
-## Branch politikasi
+## Branch politikası
 
-- `main`: duzenli upstream merge'leri ve PR ile gelen fork calismasi. `development` branch'inden `main`'e gecis yalnizca sahibinin onayiyla yapilir.
-- `development`: entegrasyon branch'i. Tum is once buraya iner.
-- `feat/*` ve `sef/*`: ozellik calismasi; PR ile `development`'a birlesir.
-- `sync/upstream-YYYYMMDD`: upstream senkronizasyon branch'leri.
-- `main` uzerinde rebase veya force-push yapilmaz.
+- `main`: düzenli upstream merge'leri ve PR ile gelen fork çalışması. `development` branch'inden `main`'e geçiş yalnızca sahibinin onayıyla yapılır.
+- `development`: entegrasyon branch'i. Tüm iş önce buraya iner.
+- `feat/*` ve `sef/*`: özellik çalışması; PR ile `development`'a birleşir.
+- `sync/upstream-YYYYMMDD`: upstream senkronizasyon branch'leri. Sync PR'ları, "iş önce `development`'a iner" kuralının açık istisnasıdır ve doğrudan `main`'e gider.
+- `main` üzerinde rebase veya force-push yapılmaz.
 
-## Senkronizasyon adimlari
+## Senkronizasyon adımları
 
 1. `upstream` remote'unu bir kez ekle: `git remote add upstream https://github.com/dart-frog-dev/dart_frog.git`
 2. `git fetch upstream`
-3. Drift kontrolu: `git diff --stat upstream/main -- packages/dart_frog* .github`
-4. `main`'den `sync/upstream-YYYYMMDD` branch'i ac.
+3. Drift kontrolü: `git diff --stat upstream/main -- packages/dart_frog* .github`
+4. `main`'den `sync/upstream-YYYYMMDD` branch'i aç.
 5. `git merge upstream/main` (merge kullan, rebase yapma).
-6. Cakismalari coz (asagidaki politikaya gore).
-7. Kontrolleri calistir: upstream paket workflow'lari, `frogkit_packages` ve `upstream_compat` (upstream testleri degistirilmeden calisir).
-8. `main`'e merge commit ile PR ac; sahibinin onayiyla birlestir.
+6. Çakışmaları çöz (aşağıdaki politikaya göre).
+7. Kontrolleri çalıştır: upstream paket workflow'ları, `frogkit_packages` ve `upstream_compat` (upstream testleri değiştirilmeden çalışır).
+8. `main`'e merge commit ile PR aç; sahibinin onayıyla birleştir.
+9. Sync sonrası `main`'i `development`'a merge et (PR ile veya doğrudan merge).
 
-## Cakisma politikasi
+## Çakışma politikası
 
-- Upstream yollarinda (`packages/dart_frog*`, upstream workflow'lari) upstream kazanir; istisna asagidaki "fork tarafindan degistirilen upstream dosyalari" listesidir.
-- Cekirdekte (`packages/dart_frog*`) yapilacak her degisiklik bir ADR referansi ve test gerektirir (ADR-008).
-- `platform/` ve `packages/frogkit_*` yalnizca fork'a aittir; upstream'de karsiligi yoktur.
+- Upstream yollarında (`packages/dart_frog*`, upstream workflow'ları) upstream kazanır; istisna aşağıdaki "fork tarafından değiştirilen upstream dosyaları" listesidir.
+- Çekirdekte (`packages/dart_frog*`) yapılacak her değişiklik bir ADR referansı ve test gerektirir (ADR-008).
+- `platform/` ve `packages/frogkit_*` yalnızca fork'a aittir; upstream'de karşılığı yoktur.
 
-## Fork tarafindan degistirilen upstream dosyalari
+## Fork tarafından değiştirilen upstream dosyaları
 
-`platform/` ve `packages/frogkit_*` disinda fork'un degistirdigi dosyalar:
+`platform/` ve `packages/frogkit_*` dışında fork'un değiştirdiği dosyalar:
 
 | Dosya | Neden |
 |---|---|
-| `.github/cspell.json` | `platform/**` ve `docs/specs/**` yollari yazim denetiminden haric; `frogkit` kelimesi eklendi. |
+| `.github/cspell.json` | `platform/**` ve `docs/specs/**` yolları yazım denetiminden hariç; `frogkit` kelimesi eklendi. |
 | `.github/dependabot.yaml` | `/packages/frogkit_*` pub dizinleri eklendi. |
 
-Yeni bir upstream dosyasi degistirilirse bu listeye eklenmelidir.
+Yeni bir upstream dosyası değiştirilirse bu listeye eklenmelidir.
 
-## Bagimlilik denetimi
+## Bağımlılık denetimi
 
 - Dependabot (`frogkit_*` dahil).
-- `frogkit_packages` workflow'undaki yon korumasi: upstream `packages/dart_frog*/pubspec.yaml` dosyalari `frogkit_*` paketlerine bagimli olamaz.
-- Mevcut `license_check` workflow'u (kok workspace'i cozer).
-- S0 kapsaminda guvenlik acigi taramasi yoktur.
+- `frogkit_packages` workflow'undaki yön koruması: upstream `packages/dart_frog*/pubspec.yaml` dosyaları `frogkit_*` paketlerine bağımlı olamaz.
+- Mevcut `license_check` workflow'u (kök workspace'i çözer).
+- S0 kapsamında güvenlik açığı taraması yoktur.
